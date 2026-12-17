@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../audio/sfx.dart';
 import '../../i18n.dart';
+import '../../models/person.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
@@ -16,6 +17,13 @@ import 'level_map_screen.dart';
 import 'settings_screen.dart';
 import 'tree_screen.dart';
 
+/// Grandpa, a grandchild and grandma waving on the home screen (decoration only).
+final _mascots = [
+  Person(id: 'mascot-gpa', name: 'อากง', gender: Gender.male, birthYear: 1935),
+  Person(id: 'mascot-me', name: 'หลาน', gender: Gender.male, birthYear: 1995),
+  Person(id: 'mascot-gma', name: 'อาม่า', gender: Gender.female, birthYear: 1938),
+];
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -24,12 +32,7 @@ class HomeScreen extends StatelessWidget {
     final app = context.watch<AppState>();
     final s = S.of(context);
     final still = context.reduceMotion;
-    final sample = app.sample;
-    final mascots = [
-      sample.people.values.firstWhere((p) => p.name == 'เฮง'),
-      sample.me!,
-      sample.people.values.firstWhere((p) => p.name == 'ลั้ง'),
-    ];
+    final mascots = _mascots;
 
     final items = [
       (s.familyTree, s.familyTreeSub, '🌳', Pal.jade, Pal.jadeDeep, () => pushGame(context, (_) => const TreeScreen()), 'menuTree'),

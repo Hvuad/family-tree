@@ -3,10 +3,12 @@ import 'package:family_tree/i18n.dart';
 import 'package:family_tree/models/person.dart';
 import 'package:family_tree/state/app_state.dart';
 import 'package:family_tree/ui/screens/quiz_screen.dart';
+import 'package:family_tree/ui/screens/tree_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
+import 'sample_family.dart';
 
 /// Answers every question of the open quiz; [right] decides correctness.
 Future<void> playQuiz(WidgetTester tester, {bool Function(int i)? right}) async {
@@ -141,7 +143,7 @@ void main() {
   });
 
   testWidgets('tree style picker switches and saves the style', (tester) async {
-    final app = await pumpApp(tester, setup: (s) => s.setShowSample(true));
+    final app = await pumpApp(tester, setup: (s) => s.family = buildSampleFamily());
     await tapKey(tester, 'menuTree');
     expect(app.treeStyle, TreeStyle.storybook);
     for (final t in TreeStyle.values.reversed) {
@@ -165,7 +167,7 @@ void main() {
 
   testWidgets('compact style fits everyone on screen; fit-all works in any style', (tester) async {
     final app = await pumpApp(tester, setup: (s) {
-      s.setShowSample(true);
+      s.family = buildSampleFamily();
       s.setTreeStyle(TreeStyle.compact);
     });
     await tapKey(tester, 'menuTree');
@@ -256,7 +258,7 @@ void main() {
   });
 
   testWidgets('sample family tree shows birth-order terms', (tester) async {
-    await pumpApp(tester, setup: (s) => s.setShowSample(true));
+    await pumpApp(tester, setup: (s) => s.family = buildSampleFamily());
     await tapKey(tester, 'menuTree', wait: const Duration(seconds: 3));
     expect(find.text('ตั่วแปะ'), findsOneWidget);
     expect(find.text('สมศักดิ์'), findsOneWidget);
@@ -265,8 +267,21 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('with too few relatives, a level says so and offers the tree (no sample family)', (tester) async {
+    await pumpApp(tester);
+    await tapKey(tester, 'menuPlay');
+    expect(find.text('ครอบครัวตัวอย่าง'), findsNothing);
+    await tapKey(tester, 'level-0');
+    expect(find.byType(QuizScreen), findsNothing);
+    expect(find.byKey(const Key('notEnough')), findsOneWidget);
+    await tester.tap(find.byType(SnackBarAction));
+    await settle(tester);
+    expect(find.byType(TreeScreen), findsOneWidget);
+    await drain(tester);
+  });
+
   testWidgets('a perfect quiz gives 3 stars, unlocks level 2, collects cards', (tester) async {
-    final app = await pumpApp(tester);
+    final app = await pumpApp(tester, setup: (s) => s.family = buildSampleFamily());
     await tapKey(tester, 'menuPlay');
     await tapKey(tester, 'level-0');
     expect(find.byType(QuizScreen), findsOneWidget);
@@ -285,7 +300,7 @@ void main() {
   });
 
   testWidgets('wrong answers show the right one and lower the stars', (tester) async {
-    final app = await pumpApp(tester);
+    final app = await pumpApp(tester, setup: (s) => s.family = buildSampleFamily());
     await tapKey(tester, 'menuPlay');
     await tapKey(tester, 'level-0');
     await playQuiz(tester, right: (i) => i.isEven);
@@ -440,7 +455,7 @@ void main() {
     await pumpApp(tester, setup: (s) {
       s.setReduceMotion(true);
       s.setDark(true);
-      s.setShowSample(true);
+      s.family = buildSampleFamily();
     });
     for (final k in ['menuTree', 'menuPlay', 'menuCards', 'menuGlossary', 'menuSettings']) {
       await tapKey(tester, k);

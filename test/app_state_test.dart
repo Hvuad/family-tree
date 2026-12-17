@@ -82,14 +82,13 @@ void main() {
     expect(earned, ['builder']);
   });
 
-  test('editing the sample family does not count or persist', () async {
+  test('a new install is in Thai: interface, tree terms and quiz', () async {
+    SharedPreferences.setMockInitialValues({});
     final s = AppState();
-    s.setShowSample(true);
-    final before = s.sample.people.length;
-    s.editFamily((f) => f.addChild(f.me!, 'x', Gender.male), added: true);
-    expect(s.sample.people.length, before + 1);
-    expect(s.addedPeople, 0);
-    expect(s.family.isEmpty, isTrue);
+    await s.load();
+    expect(s.uiLang, UiLang.th);
+    expect(s.termLang, TermLang.thai);
+    expect(s.quizLang, TermLang.thai);
   });
 
   test('everything persists across a reload', () async {

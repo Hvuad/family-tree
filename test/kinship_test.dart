@@ -1,4 +1,4 @@
-import 'package:family_tree/data/sample_family.dart';
+import 'sample_family.dart';
 import 'package:family_tree/kinship/engine.dart';
 import 'package:family_tree/kinship/terms.dart';
 import 'package:family_tree/models/family.dart';

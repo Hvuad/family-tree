@@ -114,7 +114,7 @@ class _TreeScreenState extends State<TreeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final s = S.of(context);
-    final fam = app.shownFamily;
+    final fam = app.family;
     if (!identical(fam, _lastFamily)) {
       _lastFamily = fam;
       _shown.clear();
@@ -143,13 +143,6 @@ class _TreeScreenState extends State<TreeScreen> with TickerProviderStateMixin {
                 tooltip: s.treeStyle,
                 size: 44,
                 onTap: () => showTreeStylePicker(context),
-              ),
-              const SizedBox(width: 8),
-              PillToggle<bool>(
-                values: const [false, true],
-                labels: [s.myFamily, s.sampleFamily],
-                value: app.showSample,
-                onChanged: app.setShowSample,
               ),
             ]),
             Padding(

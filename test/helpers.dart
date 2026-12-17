@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 Future<AppState> pumpApp(
   WidgetTester tester, {
   UiLang lang = UiLang.th,
+  // Most tests check Teochew terms; the app itself starts in Thai.
+  TermLang terms = TermLang.teochew,
   Size size = const Size(1280, 900),
   void Function(AppState s)? setup,
   bool requireSignIn = false,
@@ -29,6 +31,8 @@ Future<AppState> pumpApp(
   final state = AppState(syncClient: client, syncPoll: null);
   await state.load();
   state.setUiLang(lang);
+  state.setTermLang(terms);
+  state.setQuizLang(terms);
   setup?.call(state);
   await tester.pumpWidget(FamilyTreeApp(state: state, requireSignIn: requireSignIn, link: link));
   await settle(tester);

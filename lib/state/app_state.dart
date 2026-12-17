@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/sample_family.dart';
 import '../i18n.dart';
 import '../kinship/engine.dart';
 import '../kinship/terms.dart';
@@ -51,18 +50,15 @@ class AppState extends ChangeNotifier implements SyncHost {
 
   // ---------- data ----------
   Family family = Family();
-  final Family sample = buildSampleFamily();
 
   /// Which family the tree screen shows.
-  bool showSample = false;
-  Family get shownFamily => showSample ? sample : family;
   KinshipEngine engineFor(Family f) => KinshipEngine(f);
 
   // ---------- settings ----------
-  UiLang uiLang =
-      PlatformDispatcher.instance.locale.languageCode == 'th' ? UiLang.th : UiLang.en;
-  TermLang termLang = TermLang.teochew;
-  TermLang quizLang = TermLang.teochew;
+  // Thai by default; a saved choice wins.
+  UiLang uiLang = UiLang.th;
+  TermLang termLang = TermLang.thai;
+  TermLang quizLang = TermLang.thai;
   bool sound = true;
   bool reduceMotion = false;
   bool dark = false;
@@ -223,30 +219,25 @@ class AppState extends ChangeNotifier implements SyncHost {
     _changed();
   }
 
-  void setShowSample(bool v) {
-    showSample = v;
-    notifyListeners();
-  }
 
 
   // ---------- family editing ----------
-  /// Runs [fn] on the shown family. Edits to the sample are kept in memory only.
+  /// Runs [fn] on the family, then saves and syncs it.
   List<String> editFamily(void Function(Family f) fn, {bool added = false}) {
-    fn(shownFamily);
+    fn(family);
     final earned = <String>[];
-    if (added && !showSample) {
+    if (added) {
       addedPeople++;
       if (addedPeople >= 10) earned.addAll(_award('builder'));
     }
-    if (!showSample) sync.familyChanged();
-    if (added && !showSample) sync.progressChanged();
+    sync.familyChanged();
+    if (added) sync.progressChanged();
     _changed();
     return earned;
   }
 
   void replaceFamily(Family f) {
     family = f;
-    showSample = false;
     sync.familyChanged();
     _changed();
   }

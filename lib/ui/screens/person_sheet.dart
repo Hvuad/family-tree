@@ -54,7 +54,7 @@ class _PersonSheetState extends State<_PersonSheet> {
   @override
   void initState() {
     super.initState();
-    final p = context.read<AppState>().shownFamily[widget.id];
+    final p = context.read<AppState>().family[widget.id];
     _name = TextEditingController(text: p?.name ?? '');
     _full = TextEditingController(text: p?.fullName ?? '');
     _year = TextEditingController(text: p?.birthYear?.toString() ?? '');
@@ -92,7 +92,7 @@ class _PersonSheetState extends State<_PersonSheet> {
       Rel.mother || Rel.daughter || Rel.sister => Gender.female,
       Rel.spouse => null,
     };
-    final fam = _app.shownFamily;
+    final fam = _app.family;
     final self = fam[widget.id]!;
     final isChild = rel == Rel.son || rel == Rel.daughter;
     final res = await askNewPerson(
@@ -148,7 +148,7 @@ class _PersonSheetState extends State<_PersonSheet> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final s = S.of(context);
-    final fam = app.shownFamily;
+    final fam = app.family;
     final p = fam[widget.id];
     if (p == null) return const SizedBox.shrink();
     final me = fam.me;

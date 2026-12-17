@@ -13,6 +13,7 @@ import '../widgets/game_ui.dart';
 import '../widgets/sky_scene.dart';
 import '../widgets/term_view.dart';
 import 'quiz_screen.dart';
+import 'tree_screen.dart';
 
 const levelEmoji = ['🏠', '👴', '👵', '💍', '🏮'];
 const levelColors = [
@@ -31,25 +32,22 @@ class LevelMapScreen extends StatefulWidget {
 }
 
 class _LevelMapScreenState extends State<LevelMapScreen> {
-  bool _useSample = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _useSample = context.read<AppState>().family.isEmpty;
-  }
-
+  /// Quizzes are about the player's own family. Too few relatives for a level:
+  /// say so, with a shortcut to the tree.
   void _start(int level) {
     final app = context.read<AppState>();
     final s = S.of(context);
-    var fam = _useSample ? app.sample : app.family;
-    var qs = buildQuiz(fam, level, app.quizLang);
+    final fam = app.family;
+    final qs = buildQuiz(fam, level, app.quizLang);
     if (qs.length < 3 || eligible(fam, level, app.quizLang).length < 2) {
-      if (!_useSample) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.notEnough)));
-      }
-      fam = app.sample;
-      qs = buildQuiz(fam, level, app.quizLang);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          key: const Key('notEnough'),
+          content: Text(s.notEnough),
+          action: SnackBarAction(label: s.familyTree, onPressed: () => pushGame(context, (_) => const TreeScreen())),
+        ));
+      return;
     }
     pushGame(context, (_) => QuizScreen(level: level, family: fam, questions: qs));
   }
@@ -70,18 +68,11 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(s.practiceWith, style: Fonts.body(14, color: context.ink)),
-                PillToggle<bool>(
-                  values: const [true, false],
-                  labels: [s.sampleFamily, s.myFamily],
-                  value: _useSample,
-                  onChanged: (v) => setState(() => _useSample = v),
-                ),
                 Text(s.quizLang, style: Fonts.body(14, color: context.ink)),
                 PillToggle<TermLang>(
                   values: const [TermLang.thai, TermLang.teochew, TermLang.hainan],
                   labels: [for (final l in [TermLang.thai, TermLang.teochew, TermLang.hainan]) langName(s, l)],
-                  value: app.quizLang == TermLang.all ? TermLang.teochew : app.quizLang,
+                  value: app.quizLang == TermLang.all ? TermLang.thai : app.quizLang,
                   onChanged: app.setQuizLang,
                 ),
               ],

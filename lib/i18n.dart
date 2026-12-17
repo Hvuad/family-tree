@@ -38,7 +38,6 @@ class S {
   // Tree
   String get me => _('ฉัน', 'Me');
   String get myFamily => _('ครอบครัวของฉัน', 'My family');
-  String get sampleFamily => _('ครอบครัวตัวอย่าง', 'Sample family');
   String get centerOnMe => _('กลับมาที่ฉัน', 'Center on me');
   // ---- account & sync
   String get account => _('บัญชีและการซิงก์', 'Account & sync');
@@ -228,7 +227,6 @@ class S {
 
   // Quiz
   String get chooseLevel => _('เลือกด่าน', 'Choose a level');
-  String get practiceWith => _('เล่นกับ', 'Play with');
   String get quizLang => _('ตอบเป็นภาษา', 'Answer in');
   String level(int n) => _('ด่าน $n', 'Level $n');
   List<String> get levelNames => th
@@ -250,8 +248,8 @@ class S {
   String get newBadge => _('ได้เหรียญรางวัลใหม่!', 'New badge!');
   String get streak => _('ติดกัน', 'streak');
   String get notEnough =>
-      _('ครอบครัวของคุณยังมีญาติไม่พอ จึงใช้ครอบครัวตัวอย่างแทน',
-          "Your family doesn't have enough relatives yet, so the sample family is used");
+      _('ยังมีญาติในต้นไม้ไม่พอสำหรับด่านนี้ เพิ่มญาติอีกหน่อยนะ',
+          'Not enough relatives in your tree for this level yet. Add a few more.');
 
   // Collection / glossary
   String cardsCount(int a, int b) => _('สะสมแล้ว $a / $b ใบ', '$a / $b collected');

@@ -1,7 +1,7 @@
-import '../models/family.dart';
-import '../models/person.dart';
+import 'package:family_tree/models/family.dart';
+import 'package:family_tree/models/person.dart';
 
-/// A built-in practice family. "ต้น" is "me".
+/// A test family (it used to ship in the app as the sample family). "ต้น" is "me".
 Family buildSampleFamily() {
   final f = Family();
   const m = Gender.male, w = Gender.female;
