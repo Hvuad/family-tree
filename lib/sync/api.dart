@@ -81,8 +81,34 @@ class Api {
   }
 
   // ---- auth
-  Future<Account> signUp(String name, String email, String password) async =>
-      _account(await _send('POST', '/api/auth/sign-up/email', {'name': name, 'email': email, 'password': password}));
+
+  /// Creates an account. When the server confirms emails first, there is no
+  /// session yet: throws [ApiException] with code `VERIFY_EMAIL_SENT`.
+  Future<Account> signUp(String name, String email, String password) async {
+    token = null;
+    final j = await _send('POST', '/api/auth/sign-up/email', {
+      'name': name,
+      'email': email,
+      'password': password,
+      // Where the confirmation link lands (the web app shows a notice).
+      'callbackURL': '/?verified=1',
+    });
+    if (token == null) throw ApiException(200, 'VERIFY_EMAIL_SENT');
+    return _account(j);
+  }
+
+  /// What the server offers: {emailVerification, passwordReset}.
+  Future<Map<String, dynamic>> config() async => Map<String, dynamic>.from(await _send('GET', '/api/config'));
+
+  /// Emails a reset link (if the address has an account; the answer is the
+  /// same either way). The link opens the web app's /reset-password page.
+  Future<void> requestPasswordReset(String email) =>
+      _send('POST', '/api/auth/request-password-reset', {'email': email, 'redirectTo': '/reset-password'});
+
+  /// Sets a new password with the token from a reset link.
+  Future<void> resetPassword(String resetToken, String newPassword) =>
+      _send('POST', '/api/auth/reset-password', {'token': resetToken, 'newPassword': newPassword});
+
   Future<Account> signIn(String email, String password) async =>
       _account(await _send('POST', '/api/auth/sign-in/email', {'email': email, 'password': password}));
   Future<void> signOut() => _send('POST', '/api/auth/sign-out', {});

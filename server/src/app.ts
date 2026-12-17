@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { createAuth } from './auth.js';
+import type { Mailer } from './mail.js';
 import type { DB } from './db/client.js';
 import type { AppEnv } from './env.js';
 import { HttpError } from './families.js';
@@ -24,6 +25,8 @@ export interface AppConfig {
   clientIp?: (c: Context) => string | undefined;
   /** Folder with the Flutter web build to serve at "/" (optional). */
   webDir?: string;
+  /** Confirmation and password-reset emails (optional). */
+  mailer?: Mailer | null;
 }
 
 /** Set by this server only; any value sent by a client is replaced. */
@@ -32,7 +35,7 @@ export const CLIENT_IP_HEADER = 'x-family-client-ip';
 const wildcard = (pattern: string) => new RegExp('^' + pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\/]/g, '\\$&')).join('[^/]*') + '$');
 
 export function createApp(cfg: AppConfig) {
-  const auth = createAuth({ db: cfg.db, secret: cfg.secret, baseURL: cfg.baseURL, trustedOrigins: cfg.corsOrigins, rateLimit: cfg.rateLimit });
+  const auth = createAuth({ db: cfg.db, secret: cfg.secret, baseURL: cfg.baseURL, trustedOrigins: cfg.corsOrigins, rateLimit: cfg.rateLimit, mailer: cfg.mailer });
   const allowed = cfg.corsOrigins.map(wildcard);
 
   const app = new Hono<AppEnv>();
@@ -54,6 +57,8 @@ export function createApp(cfg: AppConfig) {
   app.use('/api/*', (c, next) => (c.req.method === 'PUT' && /^\/api\/families\/\d+$/.test(c.req.path) ? big : small)(c, next));
 
   app.get('/api/health', (c) => c.json({ ok: true }));
+  // What the sign-in screen should offer.
+  app.get('/api/config', (c) => c.json({ emailVerification: !!cfg.mailer, passwordReset: !!cfg.mailer }));
   app.on(['GET', 'POST'], '/api/auth/*', (c) => {
     const headers = new Headers(c.req.raw.headers);
     headers.delete(CLIENT_IP_HEADER);

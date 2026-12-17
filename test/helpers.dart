@@ -6,6 +6,7 @@ import 'package:family_tree/state/app_state.dart';
 import 'package:family_tree/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Starts the app with a fresh state, no network fonts and no audio.
@@ -15,6 +16,8 @@ Future<AppState> pumpApp(
   Size size = const Size(1280, 900),
   void Function(AppState s)? setup,
   bool requireSignIn = false,
+  http.Client? client,
+  Uri? link,
 }) async {
   Fonts.useGoogleFonts = false;
   SfxPlayer.available = false;
@@ -23,11 +26,11 @@ Future<AppState> pumpApp(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final state = AppState();
+  final state = AppState(syncClient: client, syncPoll: null);
   await state.load();
   state.setUiLang(lang);
   setup?.call(state);
-  await tester.pumpWidget(FamilyTreeApp(state: state, requireSignIn: requireSignIn));
+  await tester.pumpWidget(FamilyTreeApp(state: state, requireSignIn: requireSignIn, link: link));
   await settle(tester);
   return state;
 }

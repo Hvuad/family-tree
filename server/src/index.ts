@@ -7,6 +7,7 @@ import { migrate } from 'drizzle-orm/mysql2/migrator';
 import { getConnInfo } from '@hono/node-server/conninfo';
 
 import { createApp } from './app.js';
+import { smtpMailerFromEnv } from './mail.js';
 import { createDb } from './db/client.js';
 
 const need = (k: string) => {
@@ -36,12 +37,21 @@ const { app } = createApp({
   baseURL: need('BETTER_AUTH_URL'),
   clientIp: (c) => getConnInfo(c).remote.address,
   webDir: webDir(),
+  mailer: mailer(),
   // The Flutter sync tests sign up many accounts in a few seconds.
   rateLimit: !testMode,
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 });
 
 // Under Passenger, PORT may not be a number (it intercepts listen() anyway).
+/** SMTP from SMTP_* (never in --test mode: the Flutter sync tests sign up
+ * many throwaway accounts and need no email confirmation). */
+function mailer() {
+  const m = testMode ? null : smtpMailerFromEnv();
+  console.log(m ? `mail via ${process.env.SMTP_HOST} as ${process.env.SMTP_USER}` : 'no SMTP_HOST/SMTP_USER: email confirmation and password reset are off');
+  return m;
+}
+
 /**
  * WEB_DIR, or else ../../../tree-web from the bundle (next to the app folder
  * on the host: <subscription>/tree-web), when it has an index.html.

@@ -47,6 +47,25 @@ class S {
   String get welcomeHint => _('สมัครสมาชิกหรือเข้าสู่ระบบเพื่อเริ่มสร้างต้นไม้ครอบครัว ข้อมูลจะเก็บไว้บนเซิร์ฟเวอร์ ใช้ได้ทุกเครื่องและแชร์ให้ญาติได้',
       'Create an account or sign in to start your family tree. It is kept on the server, so it works on every device and you can share it with relatives');
   String get signIn => _('เข้าสู่ระบบ', 'Sign in');
+  String get checkEmailTitle => _('ตรวจสอบอีเมลของคุณ', 'Check your email');
+  String checkEmailBody(String email) => _('เราส่งลิงก์ยืนยันไปที่ $email แล้ว เปิดอีเมลแล้วกดลิงก์ (ใช้ได้ 24 ชั่วโมง) จากนั้นกลับมาเข้าสู่ระบบ ถ้าไม่เห็น ลองดูในโฟลเดอร์สแปม',
+      'We sent a confirmation link to $email. Open it (it works for 24 hours), then come back and sign in. If you can\'t find it, check your spam folder');
+  String get backToSignIn => _('กลับไปเข้าสู่ระบบ', 'Back to sign in');
+  String get emailVerifiedNotice => _('ยืนยันอีเมลเรียบร้อย เข้าสู่ระบบได้เลย', 'Email confirmed. You can sign in now');
+  String get verifyLinkBad => _('ลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุ ลองเข้าสู่ระบบเพื่อรับลิงก์ใหม่', 'That confirmation link is invalid or has expired. Sign in to get a new one');
+  String get forgotPassword => _('ลืมรหัสผ่าน?', 'Forgot password?');
+  String get forgotBody => _('ใส่อีเมลของบัญชี เราจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ให้', "Enter your account's email and we'll send a link to choose a new password");
+  String get sendLink => _('ส่งลิงก์', 'Send link');
+  String resetSent(String email) => _('ถ้า $email มีบัญชีอยู่ ลิงก์ตั้งรหัสผ่านใหม่กำลังส่งไป (ใช้ได้ 1 ชั่วโมง)',
+      'If $email has an account, a reset link is on its way (it works for 1 hour)');
+  String get resetTitle => _('ตั้งรหัสผ่านใหม่', 'Choose a new password');
+  String get newPassword => _('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)', 'New password (8+ characters)');
+  String get confirmPassword => _('พิมพ์รหัสผ่านใหม่อีกครั้ง', 'Type the new password again');
+  String get passwordsDiffer => _('รหัสผ่านสองช่องไม่ตรงกัน', "The two passwords don't match");
+  String get savePassword => _('บันทึกรหัสผ่าน', 'Save password');
+  String get passwordChanged => _('เปลี่ยนรหัสผ่านแล้ว ทุกเครื่องถูกออกจากระบบ เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย',
+      'Password changed. Every device was signed out: sign in with the new password');
+  String get close => _('ปิด', 'Close');
   String get signUp => _('สมัครสมาชิก', 'Create account');
   String get signOut => _('ออกจากระบบ', 'Sign out');
   String get haveAccount => _('มีบัญชีแล้ว? เข้าสู่ระบบ', 'Have an account? Sign in');
@@ -80,6 +99,9 @@ class S {
         'USER_ALREADY_EXISTS' || 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' => _('อีเมลนี้มีบัญชีแล้ว', 'This email already has an account'),
         'PASSWORD_TOO_SHORT' => _('รหัสผ่านสั้นเกินไป', 'Password is too short'),
         'INVALID_EMAIL' => _('อีเมลไม่ถูกต้อง', 'Invalid email'),
+        'EMAIL_NOT_VERIFIED' => _('ยังไม่ได้ยืนยันอีเมล เราส่งลิงก์ยืนยันไปใหม่แล้ว เปิดอีเมลแล้วกดลิงก์ก่อนเข้าสู่ระบบ',
+            'Your email is not confirmed yet. We sent a new link: open it, then sign in'),
+        'INVALID_TOKEN' => _('ลิงก์ไม่ถูกต้องหรือหมดอายุ ขอลิงก์ใหม่อีกครั้ง', 'This link is invalid or has expired. Ask for a new one'),
         _ => _('เกิดข้อผิดพลาด ($code)', 'Something went wrong ($code)'),
       };
 

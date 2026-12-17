@@ -4,6 +4,7 @@ import { bearer } from 'better-auth/plugins/bearer';
 
 import type { DB } from './db/client.js';
 import * as schema from './db/schema.js';
+import { type Mailer, resetPasswordMail, verifyEmailMail } from './mail.js';
 
 export interface AuthOptions {
   db: DB;
@@ -12,6 +13,17 @@ export interface AuthOptions {
   trustedOrigins: string[];
   /** Off in tests so sign-ups are not throttled. */
   rateLimit?: boolean;
+  /**
+   * Sends confirmation and password-reset emails. Without one, new accounts
+   * need no confirmation and "forgot password" is off.
+   */
+  mailer?: Mailer | null;
+}
+
+/** Mail goes out in the background: a slow SMTP server must not hold up the
+ * response, nor reveal through timing whether an address has an account. */
+function sendLater(mailer: Mailer, mail: Parameters<Mailer>[0]) {
+  mailer(mail).catch((e: unknown) => console.error(`mail to ${mail.to} failed:`, e instanceof Error ? e.message : e));
 }
 
 /**
@@ -20,6 +32,7 @@ export interface AuthOptions {
  * sign-in/sign-up responses carry it in the `set-auth-token` header.
  */
 export function createAuth(o: AuthOptions) {
+  const mailer = o.mailer ?? null;
   return betterAuth({
     secret: o.secret,
     baseURL: o.baseURL,
@@ -29,7 +42,30 @@ export function createAuth(o: AuthOptions) {
       provider: 'mysql',
       schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
     }),
-    emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: true },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      // With mail: sign-up sends a confirmation link and gives no session
+      // until the address is confirmed.
+      requireEmailVerification: !!mailer,
+      autoSignIn: !mailer,
+      ...(mailer && {
+        sendResetPassword: async ({ user, url }) => sendLater(mailer, resetPasswordMail(user.email, user.name, url)),
+        resetPasswordTokenExpiresIn: 60 * 60,
+        // A new password signs out every device.
+        revokeSessionsOnPasswordReset: true,
+      }),
+    },
+    ...(mailer && {
+      emailVerification: {
+        sendOnSignUp: true,
+        // Signing in before confirming sends a fresh link.
+        sendOnSignIn: true,
+        autoSignInAfterVerification: false,
+        expiresIn: 60 * 60 * 24,
+        sendVerificationEmail: async ({ user, url }) => sendLater(mailer, verifyEmailMail(user.email, user.name, url)),
+      },
+    }),
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     rateLimit: { enabled: o.rateLimit ?? true },
     // The app puts the socket's IP in this header (see app.ts).

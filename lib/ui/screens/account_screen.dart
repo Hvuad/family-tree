@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../../i18n.dart';
@@ -56,8 +57,11 @@ InputDecoration _field(BuildContext context, String label, IconData icon) => Inp
 /// The sign in / create account card, used by the welcome screen (which the
 /// app shows until someone signs in) and the account screen.
 class SignInForm extends StatefulWidget {
-  const SignInForm({super.key, this.startWithSignUp = false});
+  const SignInForm({super.key, this.startWithSignUp = false, this.notice});
   final bool startWithSignUp;
+
+  /// A line shown above the form (e.g. "email confirmed").
+  final String? notice;
   @override
   State<SignInForm> createState() => _SignInFormState();
 }
@@ -66,12 +70,22 @@ class _SignInFormState extends State<SignInForm> {
   late bool _signUp = widget.startWithSignUp;
   bool _busy = false, _showServer = false;
   String? _error;
+
+  /// Set after sign-up when the server emailed a confirmation link.
+  String? _sentTo;
   final _server = TextEditingController(), _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
+
+  /// Whether the server can email reset links (asked once; hidden if unsure).
+  bool _canReset = false;
 
   @override
   void initState() {
     super.initState();
-    _server.text = context.read<AppState>().sync.serverUrl;
+    final sync = context.read<AppState>().sync;
+    _server.text = sync.serverUrl;
+    Api(sync.serverUrl, client: sync.client).config().then((c) {
+      if (mounted) setState(() => _canReset = c['passwordReset'] == true);
+    }, onError: (_) {});
   }
 
   @override
@@ -111,15 +125,51 @@ class _SignInFormState extends State<SignInForm> {
             false,
       );
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = s.authError(e.code));
+      if (!mounted) return;
+      if (e.code == 'VERIFY_EMAIL_SENT') {
+        // Account made; it works once the emailed link is opened.
+        setState(() {
+          _sentTo = _email.text.trim();
+          _signUp = false;
+          _password.clear();
+        });
+      } else {
+        setState(() => _error = s.authError(e.code));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Widget _checkEmail(BuildContext context, S s) => PaperCard(
+        key: const Key('checkEmail'),
+        padding: const EdgeInsets.all(22),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('📬', textAlign: TextAlign.center, style: TextStyle(fontSize: 52)),
+          Text(s.checkEmailTitle, textAlign: TextAlign.center, style: Fonts.display(24, color: context.ink)),
+          const SizedBox(height: 10),
+          Text(s.checkEmailBody(_sentTo!), textAlign: TextAlign.center, style: Fonts.body(15, color: context.ink.withValues(alpha: .8))),
+          const SizedBox(height: 18),
+          GameButton(
+            key: const Key('backToSignIn'),
+            expand: true,
+            onTap: () => setState(() => _sentTo = null),
+            child: Text(s.backToSignIn, style: Fonts.display(17, color: Colors.white)),
+          ),
+        ]),
+      ).animate().fadeIn().scale(begin: const Offset(.95, .95));
+
+  String get _serverUrl => _server.text.trim().isEmpty ? SyncController.defaultServer : _server.text.trim();
+
+  Future<void> _forgot() => showDialog<void>(
+        context: context,
+        builder: (_) => ForgotPasswordDialog(server: _serverUrl, email: _email.text.trim(), client: context.read<AppState>().sync.client),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    if (_sentTo != null) return _checkEmail(context, s);
     return PaperCard(
       padding: const EdgeInsets.all(20),
       child: AutofillGroup(
@@ -128,6 +178,14 @@ class _SignInFormState extends State<SignInForm> {
           Text(_signUp ? s.signUp : s.signIn, textAlign: TextAlign.center, style: Fonts.display(24, color: context.ink)),
           const SizedBox(height: 6),
           Text(s.accountHint, textAlign: TextAlign.center, style: Fonts.body(13.5, color: context.ink.withValues(alpha: .65))),
+          if (widget.notice != null)
+            Container(
+              key: const Key('acctNotice'),
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Pal.jade.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
+              child: Text(widget.notice!, textAlign: TextAlign.center, style: Fonts.body(14, color: context.ink, w: FontWeight.w600)),
+            ),
           const SizedBox(height: 16),
           if (_signUp) ...[
             TextField(key: const Key('acctName'), controller: _name, decoration: _field(context, s.accountName, Icons.person_rounded), autofillHints: const [AutofillHints.name]),
@@ -182,6 +240,12 @@ class _SignInFormState extends State<SignInForm> {
             }),
             child: Text(_signUp ? s.haveAccount : s.noAccount),
           ),
+          if (!_signUp && _canReset)
+            TextButton(
+              key: const Key('acctForgot'),
+              onPressed: _forgot,
+              child: Text(s.forgotPassword, style: Fonts.body(13.5)),
+            ),
           if (!kIsWeb && !_showServer)
             TextButton.icon(
               key: const Key('acctShowServer'),
@@ -192,6 +256,84 @@ class _SignInFormState extends State<SignInForm> {
         ]),
       ),
     ).animate().fadeIn().slideY(begin: .1);
+  }
+}
+
+/// Asks for an email and sends a password-reset link.
+class ForgotPasswordDialog extends StatefulWidget {
+  const ForgotPasswordDialog({super.key, required this.server, this.email = '', this.client});
+  final String server;
+  final String email;
+  final http.Client? client;
+  @override
+  State<ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
+  late final _email = TextEditingController(text: widget.email);
+  bool _busy = false;
+  String? _error, _sent;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final s = S.of(context);
+    final email = _email.text.trim();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Api(widget.server, client: widget.client).requestPasswordReset(email);
+      if (mounted) setState(() => _sent = email);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = s.authError(e.code));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.forgotPassword, style: Fonts.display(20)),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: _sent != null
+            ? Text(s.resetSent(_sent!), key: const Key('resetSent'), style: Fonts.body(15))
+            : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(s.forgotBody, style: Fonts.body(14.5)),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('forgotEmail'),
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: _field(context, s.email, Icons.alternate_email_rounded),
+                  onSubmitted: (_) => _send(),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(_error!, key: const Key('forgotError'), style: Fonts.body(13.5, color: Pal.cinnabar)),
+                  ),
+              ]),
+      ),
+      actions: [
+        TextButton(key: const Key('forgotClose'), onPressed: () => Navigator.pop(context), child: Text(s.close)),
+        if (_sent == null)
+          FilledButton(
+            key: const Key('forgotSend'),
+            onPressed: _busy ? null : _send,
+            child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(s.sendLink),
+          ),
+      ],
+    );
   }
 }
 

@@ -12,7 +12,11 @@ import 'account_screen.dart';
 /// The first screen until someone signs in: register or sign in, then the
 /// app opens on the home screen.
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.notice, this.startWithSignUp = true});
+
+  /// A line from an email link ("email confirmed", "link expired").
+  final String? notice;
+  final bool startWithSignUp;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +68,7 @@ class WelcomeScreen extends StatelessWidget {
                         child: Text(s.welcomeHint, textAlign: TextAlign.center, style: Fonts.body(13.5, color: Colors.white)),
                       ).animate().fadeIn(delay: 300.ms),
                       const SizedBox(height: 16),
-                      const SignInForm(startWithSignUp: true),
+                      SignInForm(startWithSignUp: startWithSignUp, notice: notice),
                     ]),
                   ),
                 ),

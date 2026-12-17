@@ -1,0 +1,72 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../i18n.dart';
+import '../../state/app_state.dart';
+import 'home_screen.dart';
+import 'reset_password_screen.dart';
+import 'welcome_screen.dart';
+
+/// What an emailed link asked for when it opened the web app.
+enum LinkNotice { emailVerified, verifyLinkBad, resetLinkBad }
+
+/// Home when signed in, otherwise the welcome (register / sign in) screen.
+/// On the web it also handles the links from emails:
+/// - /reset-password?token=…  → choose a new password
+/// - /?verified=1             → "email confirmed, sign in"
+/// - ?error=…                 → the link was invalid or expired
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key, this.requireSignIn = true, this.link});
+  final bool requireSignIn;
+
+  /// The address the web app was opened at (null in apps and tests).
+  final Uri? link;
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  String? _resetToken;
+  LinkNotice? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    final l = widget.link;
+    if (l == null) return;
+    final q = l.queryParameters;
+    final reset = l.path.endsWith('/reset-password');
+    if (reset && (q['token'] ?? '').isNotEmpty && q['error'] == null) {
+      _resetToken = q['token'];
+    } else if (q['error'] != null) {
+      _notice = reset ? LinkNotice.resetLinkBad : LinkNotice.verifyLinkBad;
+    } else if (q['verified'] == '1') {
+      _notice = LinkNotice.emailVerified;
+    }
+    // Don't act on the same link again after a reload.
+    if (kIsWeb && (reset || q.isNotEmpty)) {
+      SystemNavigator.routeInformationUpdated(uri: Uri(path: '/'), replace: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    if (_resetToken != null) {
+      return ResetPasswordScreen(token: _resetToken!, onDone: () => setState(() => _resetToken = null));
+    }
+    if (!widget.requireSignIn || app.sync.signedIn) return const HomeScreen(key: Key('homeScreen'));
+    final s = S.of(context);
+    final notice = switch (_notice) {
+      LinkNotice.emailVerified => s.emailVerifiedNotice,
+      LinkNotice.verifyLinkBad => s.verifyLinkBad,
+      LinkNotice.resetLinkBad => s.authError('INVALID_TOKEN'),
+      null => null,
+    };
+    // Someone arriving from an email already has an account: start on sign in.
+    return WelcomeScreen(notice: notice, startWithSignUp: _notice == null);
+  }
+}
