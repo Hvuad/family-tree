@@ -2,8 +2,12 @@ packages:
   - server
 
 # Packages allowed to run install scripts (esbuild downloads its binary).
+# onlyBuiltDependencies is read by pnpm 10 (local), allowBuilds by pnpm 11+
+# (the host's pnpm).
 onlyBuiltDependencies:
   - esbuild
+allowBuilds:
+  esbuild: true
 
 # Match the host's pnpm supply-chain policy: only resolve versions that have
 # been published for at least a day (minutes).
