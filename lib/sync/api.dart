@@ -1,0 +1,126 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+/// An error response from the server (or no connection: status 0).
+class ApiException implements Exception {
+  ApiException(this.status, this.code, [this.body]);
+  final int status;
+  final String code;
+  final Map<String, dynamic>? body;
+
+  bool get offline => status == 0;
+  bool get conflict => status == 409 && code == 'conflict';
+  bool get unauthorized => status == 401;
+
+  @override
+  String toString() => 'ApiException($status, $code)';
+}
+
+/// A signed-in user.
+typedef Account = ({String token, String id, String name, String email});
+
+/// One saved version in a family's history.
+class Revision {
+  Revision(this.json);
+  final Map<String, dynamic> json;
+
+  int get version => json['version'] as int;
+  bool get isRevert => json['action'] == 'revert';
+  int? get revertedFrom => json['revertedFrom'] as int?;
+  int get peopleCount => json['peopleCount'] as int;
+  DateTime get createdAt => DateTime.parse(json['createdAt'] as String).toLocal();
+  String get byName => (json['by'] as Map?)?['name'] as String? ?? '?';
+  String get byEmail => (json['by'] as Map?)?['email'] as String? ?? '';
+
+  List<Map<String, dynamic>> _list(String k) => [
+        for (final e in ((json['changes'] as Map)[k] as List? ?? const [])) Map<String, dynamic>.from(e as Map),
+      ];
+  List<Map<String, dynamic>> get added => _list('added');
+  List<Map<String, dynamic>> get removed => _list('removed');
+  List<Map<String, dynamic>> get changed => _list('changed');
+}
+
+/// Talks to the family-tree server (server/ in this repo).
+class Api {
+  Api(String baseUrl, {this.token, http.Client? client})
+      : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), ''),
+        _http = client ?? http.Client();
+
+  final String baseUrl;
+  String? token;
+  final http.Client _http;
+
+  Future<dynamic> _send(String method, String path, [Object? body]) async {
+    final req = http.Request(method, Uri.parse('$baseUrl$path'));
+    if (token != null) req.headers['authorization'] = 'Bearer $token';
+    if (body != null) {
+      req.headers['content-type'] = 'application/json';
+      req.body = jsonEncode(body);
+    }
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 30)));
+    } catch (_) {
+      throw ApiException(0, 'offline');
+    }
+    final text = utf8.decode(res.bodyBytes);
+    final data = text.isEmpty ? null : jsonDecode(text);
+    if (res.statusCode >= 400) {
+      final m = data is Map ? Map<String, dynamic>.from(data) : null;
+      throw ApiException(res.statusCode, (m?['error'] ?? m?['code'] ?? 'error').toString(), m);
+    }
+    final t = res.headers['set-auth-token'];
+    if (t != null && t.isNotEmpty) token = t;
+    return data;
+  }
+
+  Account _account(dynamic j) {
+    final u = (j as Map)['user'] as Map;
+    return (token: token!, id: u['id'] as String, name: u['name'] as String, email: u['email'] as String);
+  }
+
+  // ---- auth
+  Future<Account> signUp(String name, String email, String password) async =>
+      _account(await _send('POST', '/api/auth/sign-up/email', {'name': name, 'email': email, 'password': password}));
+  Future<Account> signIn(String email, String password) async =>
+      _account(await _send('POST', '/api/auth/sign-in/email', {'email': email, 'password': password}));
+  Future<void> signOut() => _send('POST', '/api/auth/sign-out', {});
+  Future<Map<String, dynamic>> me() async => Map<String, dynamic>.from(await _send('GET', '/api/me'));
+
+  // ---- families
+  Future<List<Map<String, dynamic>>> families() async =>
+      [for (final f in await _send('GET', '/api/families') as List) Map<String, dynamic>.from(f as Map)];
+  Future<Map<String, dynamic>> createFamily(String name) async =>
+      Map<String, dynamic>.from(await _send('POST', '/api/families', {'name': name}));
+  Future<Map<String, dynamic>> family(int id) async => Map<String, dynamic>.from(await _send('GET', '/api/families/$id'));
+
+  /// Returns the new version. Throws a conflict [ApiException] when [baseVersion] is stale.
+  Future<int> saveFamily(int id, int baseVersion, Map<String, dynamic> familyJson) async {
+    final r = await _send('PUT', '/api/families/$id', {
+      'baseVersion': baseVersion,
+      'meId': familyJson['meId'],
+      'people': familyJson['people'],
+    });
+    return (r as Map)['version'] as int;
+  }
+
+  Future<List<Revision>> history(int id, {int limit = 50, int? before}) async => [
+        for (final r in await _send('GET', '/api/families/$id/history?limit=$limit${before == null ? '' : '&before=$before'}') as List)
+          Revision(Map<String, dynamic>.from(r as Map)),
+      ];
+  Future<Map<String, dynamic>> revision(int id, int version) async =>
+      Map<String, dynamic>.from(await _send('GET', '/api/families/$id/history/$version'));
+  Future<int> revert(int id, int version, int baseVersion) async =>
+      ((await _send('POST', '/api/families/$id/revert', {'version': version, 'baseVersion': baseVersion})) as Map)['version'] as int;
+
+  Future<List<Map<String, dynamic>>> members(int id) async =>
+      [for (final m in await _send('GET', '/api/families/$id/members') as List) Map<String, dynamic>.from(m as Map)];
+  Future<void> addMember(int id, String email, String role) => _send('POST', '/api/families/$id/members', {'email': email, 'role': role});
+  Future<void> removeMember(int id, String userId) => _send('DELETE', '/api/families/$id/members/$userId');
+
+  // ---- progress
+  Future<Map<String, dynamic>> progress() async => Map<String, dynamic>.from(await _send('GET', '/api/progress'));
+  Future<Map<String, dynamic>> putProgress(Map<String, dynamic> p) async =>
+      Map<String, dynamic>.from(await _send('PUT', '/api/progress', p));
+}

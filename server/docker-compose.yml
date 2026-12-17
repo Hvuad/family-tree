@@ -1,0 +1,29 @@
+# Local MariaDB for the family-tree server. Port 3318 avoids the other
+# databases already running on this machine (3306, 3307, 3310).
+name: family-tree
+services:
+  mariadb:
+    image: mariadb:11.8
+    container_name: family-tree-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-family_root_dev}
+      MARIADB_DATABASE: family_tree
+      MARIADB_USER: family
+      MARIADB_PASSWORD: ${DB_PASSWORD:-family_dev}
+      MARIADB_CHARACTER_SET_SERVER: utf8mb4
+      MARIADB_COLLATION_SERVER: utf8mb4_unicode_ci
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--max-allowed-packet=64M"]
+    ports:
+      - "127.0.0.1:3318:3306"
+    volumes:
+      - family-tree-db:/var/lib/mysql
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  family-tree-db:

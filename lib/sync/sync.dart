@@ -1,0 +1,313 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/family.dart';
+import 'api.dart';
+
+enum SyncStatus { signedOut, idle, syncing, offline, error }
+
+/// What the app gives the sync controller: read and replace the real family
+/// and the game progress.
+abstract interface class SyncHost {
+  Family get syncFamily;
+  void applyServerFamily(Family f);
+  Map<String, dynamic> get progressJson;
+  void applyServerProgress(Map<String, dynamic> p);
+}
+
+/// Signs in to the server and keeps this device's family and progress in sync.
+///
+/// - Local edits are pushed after [pushDelay] with the version they were based
+///   on. If someone else saved first (409), the server copy is pulled and
+///   [lastNotice] says so; the server keeps every version, so nothing is lost
+///   for good.
+/// - While idle, other members' changes are pulled every [pollEvery].
+/// - Viewers never push.
+class SyncController extends ChangeNotifier {
+  SyncController(this.host, {this.client, this.pushDelay = const Duration(milliseconds: 1500), this.pollEvery = const Duration(seconds: 30)});
+
+  final SyncHost host;
+
+  /// HTTP client (a fake one in tests).
+  final http.Client? client;
+  final Duration pushDelay;
+
+  /// Null turns polling off (tests).
+  final Duration? pollEvery;
+
+  static const defaultServer = 'http://localhost:8787';
+
+  String serverUrl = defaultServer;
+  Account? account;
+  int? familyId;
+  String familyName = '';
+  String role = 'owner';
+  int version = 0;
+  SyncStatus status = SyncStatus.signedOut;
+  DateTime? lastSynced;
+
+  /// A short message for the user: 'conflict', 'error:<code>' or null.
+  String? lastNotice;
+
+  bool _familyDirty = false, _progressDirty = false;
+  Timer? _pushTimer, _pollTimer;
+  bool _busy = false;
+  SharedPreferences? _prefs;
+
+  bool get signedIn => account != null;
+  bool get canEdit => role != 'viewer';
+  bool get hasPending => _familyDirty || _progressDirty;
+
+  Api get api => Api(serverUrl, token: account?.token, client: client);
+
+  // ---------------------------------------------------------------- storage
+
+  Future<void> load(SharedPreferences p) async {
+    _prefs = p;
+    final s = p.getString('sync');
+    if (s == null) return;
+    try {
+      final j = jsonDecode(s) as Map<String, dynamic>;
+      serverUrl = j['serverUrl'] as String? ?? defaultServer;
+      final a = j['account'] as Map?;
+      if (a != null) {
+        account = (token: a['token'] as String, id: a['id'] as String, name: a['name'] as String, email: a['email'] as String);
+        familyId = j['familyId'] as int?;
+        familyName = j['familyName'] as String? ?? '';
+        role = j['role'] as String? ?? 'owner';
+        version = j['version'] as int? ?? 0;
+        _familyDirty = j['familyDirty'] as bool? ?? false;
+        _progressDirty = j['progressDirty'] as bool? ?? false;
+        status = SyncStatus.idle;
+        _startPolling();
+        // Push anything left over from last time, then catch up.
+        unawaited(syncNow());
+      }
+    } catch (e) {
+      debugPrint('sync load failed: $e');
+    }
+  }
+
+  Future<void> _store() async {
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    final a = account;
+    await p.setString(
+        'sync',
+        jsonEncode({
+          'serverUrl': serverUrl,
+          'account': a == null ? null : {'token': a.token, 'id': a.id, 'name': a.name, 'email': a.email},
+          'familyId': familyId,
+          'familyName': familyName,
+          'role': role,
+          'version': version,
+          'familyDirty': _familyDirty,
+          'progressDirty': _progressDirty,
+        }));
+  }
+
+  void _set(SyncStatus s, {String? notice}) {
+    status = s;
+    if (notice != null) lastNotice = notice;
+    notifyListeners();
+    unawaited(_store());
+  }
+
+  // ---------------------------------------------------------------- sign in
+
+  /// Signs in (or up, when [name] is given), then links this device to the
+  /// user's family. [chooseUpload] is asked only when both this device and the
+  /// server have a different, non-empty tree: true uploads this device's tree
+  /// as a new version (the server's stays in history), false downloads.
+  Future<void> signIn({
+    required String server,
+    required String email,
+    required String password,
+    String? name,
+    required Future<bool> Function() chooseUpload,
+  }) async {
+    serverUrl = server.trim().isEmpty ? defaultServer : server.trim();
+    final a = Api(serverUrl, client: client);
+    account = name == null ? await a.signIn(email.trim(), password) : await a.signUp(name.trim(), email.trim(), password);
+    status = SyncStatus.syncing;
+    notifyListeners();
+    try {
+      await _attachFamily(chooseUpload);
+      _progressDirty = true;
+      await _pushProgress();
+      _set(SyncStatus.idle);
+      lastSynced = DateTime.now();
+      _startPolling();
+    } catch (e) {
+      account = null;
+      familyId = null;
+      _set(SyncStatus.signedOut);
+      rethrow;
+    }
+  }
+
+  Future<void> _attachFamily(Future<bool> Function() chooseUpload) async {
+    final a = api;
+    final list = await a.families();
+    final local = host.syncFamily;
+    if (list.isEmpty) {
+      final f = await a.createFamily(account!.name.isEmpty ? 'My family' : account!.name);
+      _linkTo(f);
+      version = 0;
+      if (local.people.isNotEmpty) version = await a.saveFamily(familyId!, 0, local.toJson());
+      return;
+    }
+    // Prefer a family I own, else the first one shared with me.
+    final pick = list.firstWhere((f) => f['role'] == 'owner', orElse: () => list.first);
+    _linkTo(pick);
+    final server = await a.family(familyId!);
+    final serverFam = Family.fromJson(server);
+    final serverVersion = server['version'] as int;
+    final same = jsonEncode(serverFam.toJson()['people']) == jsonEncode(local.toJson()['people']);
+    if (local.people.isEmpty || same) {
+      version = serverVersion;
+      if (serverFam.people.isNotEmpty) host.applyServerFamily(serverFam..meId = serverFam.meId ?? local.meId);
+    } else if (serverFam.people.isEmpty || (canEdit && await chooseUpload())) {
+      version = await a.saveFamily(familyId!, serverVersion, local.toJson());
+    } else {
+      version = serverVersion;
+      host.applyServerFamily(serverFam);
+    }
+    _familyDirty = false;
+  }
+
+  void _linkTo(Map<String, dynamic> f) {
+    familyId = f['id'] as int;
+    familyName = f['name'] as String? ?? '';
+    role = f['role'] as String? ?? 'owner';
+  }
+
+  Future<void> signOut() async {
+    try {
+      await api.signOut();
+    } catch (_) {
+      // Signed out locally either way.
+    }
+    _pushTimer?.cancel();
+    _pollTimer?.cancel();
+    account = null;
+    familyId = null;
+    version = 0;
+    _familyDirty = _progressDirty = false;
+    lastNotice = null;
+    _set(SyncStatus.signedOut);
+  }
+
+  // ---------------------------------------------------------------- syncing
+
+  void familyChanged() {
+    if (!signedIn || !canEdit) return;
+    _familyDirty = true;
+    _schedulePush();
+  }
+
+  void progressChanged() {
+    if (!signedIn) return;
+    _progressDirty = true;
+    _schedulePush();
+  }
+
+  void _schedulePush() {
+    unawaited(_store());
+    _pushTimer?.cancel();
+    _pushTimer = Timer(pushDelay, () => unawaited(syncNow()));
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    final every = pollEvery;
+    if (every == null) return;
+    _pollTimer = Timer.periodic(every, (_) {
+      if (!_busy) unawaited(syncNow());
+    });
+  }
+
+  /// Pushes pending changes, then pulls anything newer from the server.
+  Future<void> syncNow() async {
+    if (!signedIn || familyId == null || _busy) return;
+    _busy = true;
+    _set(SyncStatus.syncing);
+    try {
+      if (_familyDirty && canEdit) await _pushFamily();
+      await _pushProgress();
+      await _pull();
+      lastSynced = DateTime.now();
+      _set(SyncStatus.idle);
+    } on ApiException catch (e) {
+      if (e.unauthorized) {
+        _busy = false;
+        await signOut();
+        lastNotice = 'error:unauthorized';
+        notifyListeners();
+        return;
+      }
+      _set(e.offline ? SyncStatus.offline : SyncStatus.error, notice: e.offline ? null : 'error:${e.code}');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _pushFamily() async {
+    _familyDirty = false;
+    try {
+      version = await api.saveFamily(familyId!, version, host.syncFamily.toJson());
+    } on ApiException catch (e) {
+      if (e.conflict) {
+        // Someone else saved first: take theirs. Ours is not on the server,
+        // but the user is told and can redo it.
+        version = -1; // force the pull below
+        lastNotice = 'conflict';
+        return;
+      }
+      _familyDirty = true;
+      rethrow;
+    }
+  }
+
+  Future<void> _pushProgress() async {
+    if (!_progressDirty) return;
+    _progressDirty = false;
+    try {
+      host.applyServerProgress(await api.putProgress(host.progressJson));
+    } catch (_) {
+      _progressDirty = true;
+      rethrow;
+    }
+  }
+
+  Future<void> _pull() async {
+    if (_familyDirty) return; // local edits waiting: don't overwrite them
+    final j = await api.family(familyId!);
+    role = j['role'] as String? ?? role;
+    familyName = j['name'] as String? ?? familyName;
+    final v = j['version'] as int;
+    if (v != version) {
+      version = v;
+      host.applyServerFamily(Family.fromJson(j));
+    }
+  }
+
+  /// Restores [v] as a new version on the server and loads it here.
+  Future<void> revertTo(int v) async {
+    await syncNow();
+    version = await api.revert(familyId!, v, version);
+    final j = await api.family(familyId!);
+    host.applyServerFamily(Family.fromJson(j));
+    _set(SyncStatus.idle);
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+}
