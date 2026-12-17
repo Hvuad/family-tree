@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 
 import type { DB } from './db/client.js';
 import {
   family,
+  familyInvite,
   familyMember,
   familyPhoto,
   familyRevision,
@@ -16,11 +17,15 @@ import {
 import type { PersonJson } from './validation.js';
 
 export type Role = 'owner' | 'editor' | 'viewer';
+
+/** Invite links work for a week. */
+const INVITE_DAYS = 7;
+const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 
 export class HttpError extends Error {
   constructor(
-    readonly status: 400 | 403 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409 | 410,
     readonly code: string,
     readonly extra: Record<string, unknown> = {},
   ) {
@@ -303,6 +308,79 @@ export class Families {
       .update(familyMember)
       .set({ role })
       .where(and(eq(familyMember.familyId, familyId), eq(familyMember.userId, memberId)));
+  }
+
+  // ---------------------------------------------------------------- invites
+
+  /** Owner makes a one-time link for [personId]: whoever opens it joins as that person. */
+  async createInvite(familyId: number, userId: string, personId: string, role: 'editor' | 'viewer') {
+    await this.need(familyId, userId, ['owner']);
+    const [p] = await this.db
+      .select({ id: person.id })
+      .from(person)
+      .where(and(eq(person.familyId, familyId), eq(person.id, personId)));
+    if (!p) throw new HttpError(404, 'person_not_found');
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
+    await this.db.insert(familyInvite).values({ tokenHash: hashToken(token), familyId, personId, role, createdBy: userId, expiresAt });
+    return { token, expiresAt: expiresAt.toISOString() };
+  }
+
+  /** What a link is for, before signing in: who invites whom to which family. */
+  async invite(token: string) {
+    const [r] = await this.db
+      .select({
+        familyName: family.name,
+        personId: familyInvite.personId,
+        role: familyInvite.role,
+        invitedBy: user.name,
+        expiresAt: familyInvite.expiresAt,
+        usedAt: familyInvite.usedAt,
+      })
+      .from(familyInvite)
+      .innerJoin(family, eq(family.id, familyInvite.familyId))
+      .innerJoin(user, eq(user.id, familyInvite.createdBy))
+      .where(eq(familyInvite.tokenHash, hashToken(token)));
+    if (!r) throw new HttpError(404, 'invite_not_found');
+    const [p] = await this.db
+      .select({ name: person.name, fullName: person.fullName })
+      .from(person)
+      .innerJoin(familyInvite, eq(familyInvite.familyId, person.familyId))
+      .where(and(eq(familyInvite.tokenHash, hashToken(token)), eq(person.id, r.personId)));
+    const status = r.usedAt ? 'used' : r.expiresAt.getTime() < Date.now() ? 'expired' : 'ok';
+    return { familyName: r.familyName, personName: p?.name || p?.fullName || '', invitedBy: r.invitedBy, role: r.role, status };
+  }
+
+  /**
+   * Joins the family as the invited person. Already a member: only "me"
+   * changes. The same user opening the link again is fine; anyone else
+   * gets 410 once it was used.
+   */
+  async acceptInvite(token: string, userId: string) {
+    return this.db.transaction(async (tx) => {
+      const [inv] = await tx.select().from(familyInvite).where(eq(familyInvite.tokenHash, hashToken(token))).for('update');
+      if (!inv) throw new HttpError(404, 'invite_not_found');
+      if (inv.usedBy && inv.usedBy !== userId) throw new HttpError(410, 'invite_used');
+      if (!inv.usedAt && inv.expiresAt.getTime() < Date.now()) throw new HttpError(410, 'invite_expired');
+      const [m] = await tx
+        .select({ role: familyMember.role })
+        .from(familyMember)
+        .where(and(eq(familyMember.familyId, inv.familyId), eq(familyMember.userId, userId)));
+      if (m?.role === 'owner') throw new HttpError(409, 'own_family');
+      if (m) {
+        await tx
+          .update(familyMember)
+          .set({ meId: inv.personId })
+          .where(and(eq(familyMember.familyId, inv.familyId), eq(familyMember.userId, userId)));
+      } else {
+        await tx.insert(familyMember).values({ familyId: inv.familyId, userId, role: inv.role, meId: inv.personId });
+      }
+      if (!inv.usedAt) {
+        await tx.update(familyInvite).set({ usedBy: userId, usedAt: new Date() }).where(eq(familyInvite.tokenHash, inv.tokenHash));
+      }
+      const [f] = await tx.select({ id: family.id, name: family.name, version: family.version }).from(family).where(eq(family.id, inv.familyId));
+      return { id: f!.id, name: f!.name, version: f!.version, role: (m?.role ?? inv.role) as Role, meId: inv.personId };
+    });
   }
 
   /** The owner removes someone, or a member leaves. The owner can't leave. */

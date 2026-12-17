@@ -16,7 +16,7 @@ export const { app } = createApp({
   rateLimit: false,
 });
 
-const TABLES = ['family_revision', 'family_photo', 'person', 'family_member', 'family', 'progress', 'glossary_term', 'session', 'account', 'verification', 'user'];
+const TABLES = ['family_invite', 'family_revision', 'family_photo', 'person', 'family_member', 'family', 'progress', 'glossary_term', 'session', 'account', 'verification', 'user'];
 
 export function useCleanDb() {
   beforeEach(async () => {

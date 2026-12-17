@@ -1,7 +1,8 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { diffPeople } from '../src/families.js';
-import { person, signUp, useCleanDb, type Client } from './helpers.js';
+import { call, db, person, signUp, useCleanDb, type Client } from './helpers.js';
 
 useCleanDb();
 
@@ -206,5 +207,80 @@ describe('members', () => {
     expect((await b.req('DELETE', `/api/families/${id}`)).status).toBe(403);
     expect((await owner.req('DELETE', `/api/families/${id}`)).status).toBe(204);
     expect((await b.req('GET', '/api/families')).json).toEqual([]);
+  });
+});
+
+describe('invite links', () => {
+  async function familyWithMali(owner: Client) {
+    const id = await newFamily(owner);
+    const r = await owner.req('PUT', `/api/families/${id}`, {
+      baseVersion: 0,
+      meId: 'ton',
+      people: [person('ton', 'Ton'), person('mali', 'มะลิ')],
+    });
+    expect(r.status).toBe(200);
+    return id;
+  }
+
+  it('the owner links a person; whoever opens it joins as that person, once', async () => {
+    const owner = await signUp('Ton');
+    const mali = await signUp('Mali');
+    const other = await signUp('Other');
+    const id = await familyWithMali(owner);
+
+    expect((await owner.req('POST', `/api/families/${id}/invites`, { personId: 'nobody' })).status).toBe(404);
+    const made = await owner.req('POST', `/api/families/${id}/invites`, { personId: 'mali', role: 'editor' });
+    expect(made.status).toBe(201);
+    const token = made.json.token as string;
+    expect(token.length).toBeGreaterThan(30);
+
+    // Anyone with the link can see what it is for, before signing in.
+    const preview = await call('GET', `/api/invites/${token}`);
+    expect(preview.json).toEqual({ familyName: 'ตั้งสกุล', personName: 'มะลิ', invitedBy: 'Ton', role: 'editor', status: 'ok' });
+    expect((await call('GET', '/api/invites/not-a-token')).status).toBe(404);
+
+    // Accepting needs an account.
+    expect((await call('POST', `/api/invites/${token}/accept`)).status).toBe(401);
+    // The owner can't accept their own link (it would change their "me").
+    expect((await owner.req('POST', `/api/invites/${token}/accept`)).status).toBe(409);
+
+    const joined = await mali.req('POST', `/api/invites/${token}/accept`);
+    expect(joined.status).toBe(200);
+    expect(joined.json).toMatchObject({ id, role: 'editor', meId: 'mali' });
+    const seen = await mali.req('GET', `/api/families/${id}`);
+    expect(seen.json).toMatchObject({ role: 'editor', meId: 'mali' });
+    // The owner's own "me" is unchanged.
+    expect((await owner.req('GET', `/api/families/${id}`)).json.meId).toBe('ton');
+
+    // Opening it again is harmless for Mali; nobody else can use it.
+    expect((await mali.req('POST', `/api/invites/${token}/accept`)).status).toBe(200);
+    expect((await other.req('POST', `/api/invites/${token}/accept`)).status).toBe(410);
+    expect((await call('GET', `/api/invites/${token}`)).json.status).toBe('used');
+  });
+
+  it('only the owner makes links; viewers join as viewers; a member only gets a new "me"', async () => {
+    const owner = await signUp('Ton');
+    const b = await signUp('B');
+    const id = await familyWithMali(owner);
+    await owner.req('POST', `/api/families/${id}/members`, { email: b.email, role: 'editor' });
+    expect((await b.req('POST', `/api/families/${id}/invites`, { personId: 'mali' })).status).toBe(403);
+
+    const t = (await owner.req('POST', `/api/families/${id}/invites`, { personId: 'mali', role: 'viewer' })).json.token;
+    const r = await b.req('POST', `/api/invites/${t}/accept`);
+    expect(r.json).toMatchObject({ role: 'editor', meId: 'mali' }); // keeps the role B had
+
+    const c = await signUp('C');
+    const t2 = (await owner.req('POST', `/api/families/${id}/invites`, { personId: 'ton', role: 'viewer' })).json.token;
+    expect((await c.req('POST', `/api/invites/${t2}/accept`)).json).toMatchObject({ role: 'viewer', meId: 'ton' });
+  });
+
+  it('links expire after a week', async () => {
+    const owner = await signUp('Ton');
+    const b = await signUp('B');
+    const id = await familyWithMali(owner);
+    const t = (await owner.req('POST', `/api/families/${id}/invites`, { personId: 'mali' })).json.token;
+    await db.execute(sql`UPDATE family_invite SET expiresAt = NOW(3) - INTERVAL 1 MINUTE`);
+    expect((await call('GET', `/api/invites/${t}`)).json.status).toBe('expired');
+    expect((await b.req('POST', `/api/invites/${t}/accept`)).status).toBe(410);
   });
 });

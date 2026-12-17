@@ -124,6 +124,31 @@ export const familyMember = mysqlTable(
   (t) => [primaryKey({ columns: [t.familyId, t.userId] }), index('family_member_user_idx').on(t.userId)],
 );
 
+/**
+ * A link that adds whoever opens it to a family as one person in the tree
+ * ("this is you"). Only the SHA-256 of the token is stored. Works once,
+ * for a week.
+ */
+export const familyInvite = mysqlTable(
+  'family_invite',
+  {
+    tokenHash: varchar({ length: 64 }).primaryKey(),
+    familyId: int()
+      .notNull()
+      .references(() => family.id, { onDelete: 'cascade' }),
+    personId: varchar({ length: 64 }).notNull(),
+    role: mysqlEnum(['editor', 'viewer']).notNull(),
+    createdBy: varchar({ length: 36 })
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp({ fsp: 3 }).notNull(),
+    usedBy: varchar({ length: 36 }).references(() => user.id, { onDelete: 'set null' }),
+    usedAt: timestamp({ fsp: 3 }),
+    createdAt: now(),
+  },
+  (t) => [index('family_invite_family_idx').on(t.familyId)],
+);
+
 /** A person in the current version of a family. Ids come from the app. */
 export const person = mysqlTable(
   'person',

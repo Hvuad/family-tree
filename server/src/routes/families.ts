@@ -5,12 +5,13 @@ import type { DB } from '../db/client.js';
 import { Families } from '../families.js';
 import type { AppEnv } from '../env.js';
 import { familyPutSchema } from '../validation.js';
-import { parseJson } from './util.js';
+import { parseJson, requireUser } from './util.js';
 
 const nameSchema = z.object({ name: z.string().trim().min(1).max(120) });
 const revertSchema = z.object({ version: z.number().int().min(1), baseVersion: z.number().int().min(0) });
 const memberSchema = z.object({ email: z.string().trim().email().max(255), role: z.enum(['editor', 'viewer']).default('editor') });
 const roleSchema = z.object({ role: z.enum(['editor', 'viewer']) });
+const inviteSchema = z.object({ personId: z.string().min(1).max(64), role: z.enum(['editor', 'viewer']).default('editor') });
 
 const int = (v: string | undefined) => {
   const n = Number(v);
@@ -33,6 +34,7 @@ const int = (v: string | undefined) => {
  * POST   /api/families/:id/members {email, role}           owner shares
  * PATCH  /api/families/:id/members/:userId {role}          owner
  * DELETE /api/families/:id/members/:userId                 owner removes, or member leaves
+ * POST   /api/families/:id/invites {personId, role}        owner: one-time link { token, expiresAt }
  */
 export function familiesRoutes(db: DB) {
   const svc = new Families(db);
@@ -108,9 +110,26 @@ export function familiesRoutes(db: DB) {
     await svc.setRole(fid(c), uid(c), c.req.param('userId'), b.role);
     return c.json(await svc.members(fid(c), uid(c)));
   });
+  app.post('/:id/invites', async (c) => {
+    const b = await parseJson(c, inviteSchema);
+    if (b instanceof Response) return b;
+    return c.json(await svc.createInvite(fid(c), uid(c), b.personId, b.role), 201);
+  });
   app.delete('/:id/members/:userId', async (c) => {
     await svc.removeMember(fid(c), uid(c), c.req.param('userId'));
     return c.body(null, 204);
   });
   return app;
+}
+
+/**
+ * Invite links (see Families.createInvite).
+ * GET  /api/invites/:token          public: { familyName, personName, invitedBy, role, status: ok|used|expired }
+ * POST /api/invites/:token/accept   signed in: join as that person → { id, name, version, role, meId }
+ */
+export function invitesRoutes(db: DB) {
+  const svc = new Families(db);
+  return new Hono<AppEnv>()
+    .get('/:token', async (c) => c.json(await svc.invite(c.req.param('token'))))
+    .post('/:token/accept', requireUser, async (c) => c.json(await svc.acceptInvite(c.req.param('token'), c.get('user').id)));
 }

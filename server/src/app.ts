@@ -9,7 +9,7 @@ import type { Mailer } from './mail.js';
 import type { DB } from './db/client.js';
 import type { AppEnv } from './env.js';
 import { HttpError } from './families.js';
-import { familiesRoutes } from './routes/families.js';
+import { familiesRoutes, invitesRoutes } from './routes/families.js';
 import { glossaryRoutes } from './routes/glossary.js';
 import { progressRoutes } from './routes/progress.js';
 import { requireUser } from './routes/util.js';
@@ -87,6 +87,7 @@ export function createApp(cfg: AppConfig) {
   app.route('/api/families', familiesRoutes(cfg.db));
   app.route('/api/progress', progressRoutes(cfg.db));
   app.route('/api/glossary', glossaryRoutes(cfg.db));
+  app.route('/api/invites', invitesRoutes(cfg.db));
 
   // The Flutter web build (uploaded by scripts/deploy-web.sh). Unknown
   // non-API paths get index.html so the app's own routes work on reload.

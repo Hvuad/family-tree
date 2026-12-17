@@ -148,6 +148,19 @@ class Api {
   Future<void> removeMember(int id, String userId) => _send('DELETE', '/api/families/$id/members/$userId');
 
   // ---- progress
+  // ---- invite links (join a family as one person in the tree)
+  /// A one-time link token for [personId] (owner only).
+  Future<String> createInvite(int familyId, String personId, String role) async =>
+      ((await _send('POST', '/api/families/$familyId/invites', {'personId': personId, 'role': role})) as Map)['token'] as String;
+
+  /// { familyName, personName, invitedBy, role, status: ok | used | expired }; no sign-in needed.
+  Future<Map<String, dynamic>> invite(String token) async =>
+      Map<String, dynamic>.from(await _send('GET', '/api/invites/${Uri.encodeComponent(token)}'));
+
+  /// Joins: { id, name, version, role, meId }.
+  Future<Map<String, dynamic>> acceptInvite(String token) async =>
+      Map<String, dynamic>.from(await _send('POST', '/api/invites/${Uri.encodeComponent(token)}/accept', {}));
+
   // ---- glossary (terms added by users)
   Future<List<CustomTerm>> glossary() async =>
       [for (final t in await _send('GET', '/api/glossary') as List) CustomTerm.fromJson(Map<String, dynamic>.from(t as Map))];

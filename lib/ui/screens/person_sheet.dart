@@ -16,6 +16,7 @@ import '../widgets/birth_year_field.dart';
 import '../widgets/celebrate.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/term_view.dart';
+import 'invite.dart';
 
 /// Opens the animated person card for [id] in the shown family.
 Future<void> showPersonSheet(BuildContext context, String id) {
@@ -69,6 +70,14 @@ class _PersonSheetState extends State<_PersonSheet> {
 
   void _edit(void Function(Person p) fn) =>
       _app.editFamily((f) => fn(f[widget.id]!));
+
+  Future<void> _share(Person p) async {
+    if (!_app.sync.signedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.of(context).needSignInToShare)));
+      return;
+    }
+    await showDialog<void>(context: context, builder: (_) => ShareInviteDialog(personId: p.id, name: p.displayName));
+  }
 
   Future<void> _pickPhoto(ImageSource src) async {
     try {
@@ -213,6 +222,9 @@ class _PersonSheetState extends State<_PersonSheet> {
                           _chip(Icons.photo_library_rounded, s.pickPhoto, () => _pickPhoto(ImageSource.gallery)),
                           if (isMobile) _chip(Icons.photo_camera_rounded, s.takePhoto, () => _pickPhoto(ImageSource.camera)),
                           if (p.photo != null) _chip(Icons.delete_outline_rounded, s.removePhoto, () => _edit((p) => p.photo = null)),
+                          // Owner: a link for this relative to join as themselves.
+                          if (widget.id != fam.meId && app.sync.familyId != null && app.sync.role == 'owner')
+                            KeyedSubtree(key: const Key('sharePerson'), child: _chip(Icons.share_rounded, s.shareLink, () => _share(p))),
                         ]),
                       ]),
                     ),

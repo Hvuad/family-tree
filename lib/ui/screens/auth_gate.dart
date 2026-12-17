@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../i18n.dart';
 import '../../state/app_state.dart';
 import 'home_screen.dart';
+import 'invite.dart';
 import 'reset_password_screen.dart';
 import 'welcome_screen.dart';
 
@@ -17,6 +18,7 @@ enum LinkNotice { emailVerified, verifyLinkBad, resetLinkBad }
 /// - /reset-password?token=…  → choose a new password
 /// - /?verified=1             → "email confirmed, sign in"
 /// - ?error=…                 → the link was invalid or expired
+/// - /join?invite=…           → join a family as one person (invite link)
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key, this.requireSignIn = true, this.link});
   final bool requireSignIn;
@@ -39,6 +41,13 @@ class _AuthGateState extends State<AuthGate> {
     if (l == null) return;
     final q = l.queryParameters;
     final reset = l.path.endsWith('/reset-password');
+    final invite = l.path.endsWith('/join') ? q['invite'] : null;
+    if (invite != null && invite.isNotEmpty) {
+      final sync = context.read<AppState>().sync;
+      sync.setPendingInvite(invite);
+      // Already signed in: ask now. Otherwise sign-in uses it.
+      if (sync.signedIn) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? askToJoin(context) : null);
+    }
     if (reset && (q['token'] ?? '').isNotEmpty && q['error'] == null) {
       _resetToken = q['token'];
     } else if (q['error'] != null) {
@@ -47,7 +56,7 @@ class _AuthGateState extends State<AuthGate> {
       _notice = LinkNotice.emailVerified;
     }
     // Don't act on the same link again after a reload.
-    if (kIsWeb && (reset || q.isNotEmpty)) {
+    if (kIsWeb && (reset || invite != null || q.isNotEmpty)) {
       SystemNavigator.routeInformationUpdated(uri: Uri(path: '/'), replace: true);
     }
   }

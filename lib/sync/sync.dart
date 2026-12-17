@@ -58,6 +58,11 @@ class SyncController extends ChangeNotifier {
   /// A short message for the user: 'conflict', 'error:<code>' or null.
   String? lastNotice;
 
+  /// An invite link this device opened that is not used yet. Kept across
+  /// restarts (e.g. while the new account's email is being confirmed), and
+  /// used at the next sign-in.
+  String? pendingInvite;
+
   bool _familyDirty = false, _progressDirty = false;
   Timer? _pushTimer, _pollTimer;
   bool _busy = false;
@@ -79,6 +84,7 @@ class SyncController extends ChangeNotifier {
 
   Future<void> load(SharedPreferences p) async {
     _prefs = p;
+    pendingInvite = p.getString('invite');
     final s = p.getString('sync');
     if (s == null) return;
     try {
@@ -147,7 +153,17 @@ class SyncController extends ChangeNotifier {
     status = SyncStatus.syncing;
     notifyListeners();
     try {
-      await _attachFamily(chooseUpload);
+      int? joinedId;
+      if (pendingInvite case final token?) {
+        try {
+          joinedId = (await api.acceptInvite(token))['id'] as int;
+        } on ApiException catch (e) {
+          if (e.offline) rethrow;
+          lastNotice = 'invite:${e.code}'; // used, expired or own family: sign in as usual
+        }
+        await setPendingInvite(null);
+      }
+      await _attachFamily(chooseUpload, joinId: joinedId);
       _progressDirty = true;
       await _pushProgress();
       _linking = false;
@@ -163,10 +179,25 @@ class SyncController extends ChangeNotifier {
     }
   }
 
-  Future<void> _attachFamily(Future<bool> Function() chooseUpload) async {
+  Future<void> _attachFamily(Future<bool> Function() chooseUpload, {int? joinId}) async {
     final a = api;
     final list = await a.families();
     final local = host.syncFamily;
+    if (joinId != null) {
+      // Joined through an invite link: show that family. A tree made on this
+      // device first is kept on the server as the user's own family.
+      final hasOwn = list.any((f) => f['role'] == 'owner' && (f['version'] as int? ?? 0) > 0);
+      if (local.people.isNotEmpty && !hasOwn) {
+        final own = await a.createFamily(account!.name.isEmpty ? 'My family' : account!.name);
+        await a.saveFamily(own['id'] as int, 0, local.toJson());
+      }
+      _linkTo(list.firstWhere((f) => f['id'] == joinId));
+      final server = await a.family(familyId!);
+      version = server['version'] as int;
+      host.applyServerFamily(Family.fromJson(server));
+      _familyDirty = false;
+      return;
+    }
     if (list.isEmpty) {
       final f = await a.createFamily(account!.name.isEmpty ? 'My family' : account!.name);
       _linkTo(f);
@@ -214,6 +245,47 @@ class SyncController extends ChangeNotifier {
     _familyDirty = _progressDirty = false;
     lastNotice = null;
     _set(SyncStatus.signedOut);
+  }
+
+  // ---------------------------------------------------------------- invites
+
+  /// The link an invite was sent as.
+  String inviteLink(String token) => '${serverUrl.replaceAll(RegExp(r'/+$'), '')}/join?invite=$token';
+
+  Future<void> setPendingInvite(String? token) async {
+    pendingInvite = token;
+    final p = _prefs ??= await SharedPreferences.getInstance();
+    token == null ? await p.remove('invite') : await p.setString('invite', token);
+    notifyListeners();
+  }
+
+  /// Makes a link for [personId]. The tree is saved first, so a person added
+  /// a moment ago is on the server too.
+  Future<String> createInvite(String personId, String role) async {
+    await syncNow();
+    return inviteLink(await api.createInvite(familyId!, personId, role));
+  }
+
+  /// Signed in: joins the invited family and switches this device to it.
+  /// This device's tree is already on the server (in the current family).
+  Future<void> acceptPendingInvite() async {
+    final token = pendingInvite;
+    if (token == null || !signedIn) return;
+    await syncNow();
+    try {
+      final joined = await api.acceptInvite(token);
+      await setPendingInvite(null);
+      _linkTo(joined);
+      final j = await api.family(familyId!);
+      version = j['version'] as int;
+      _familyDirty = false;
+      host.applyServerFamily(Family.fromJson(j));
+      lastSynced = DateTime.now();
+      _set(SyncStatus.idle);
+    } on ApiException catch (e) {
+      if (!e.offline) await setPendingInvite(null);
+      rethrow;
+    }
   }
 
   // ---------------------------------------------------------------- syncing

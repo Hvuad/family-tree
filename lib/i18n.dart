@@ -100,9 +100,34 @@ class S {
         'INVALID_EMAIL' => _('อีเมลไม่ถูกต้อง', 'Invalid email'),
         'EMAIL_NOT_VERIFIED' => _('ยังไม่ได้ยืนยันอีเมล เราส่งลิงก์ยืนยันไปใหม่แล้ว เปิดอีเมลแล้วกดลิงก์ก่อนเข้าสู่ระบบ',
             'Your email is not confirmed yet. We sent a new link: open it, then sign in'),
+        'invite_used' => _('ลิงก์เชิญนี้ถูกใช้ไปแล้ว ขอลิงก์ใหม่จากคนที่ส่งมา', 'This invite link was already used. Ask for a new one'),
+        'invite_expired' => _('ลิงก์เชิญนี้หมดอายุแล้ว ขอลิงก์ใหม่จากคนที่ส่งมา', 'This invite link has expired. Ask for a new one'),
+        'invite_not_found' => _('ลิงก์เชิญไม่ถูกต้อง', 'This invite link is not valid'),
+        'own_family' => _('นี่คือลิงก์ที่คุณสร้างเอง ส่งให้คนนั้นเปิดนะ', 'This is your own invite link: send it to that person'),
+        'person_not_found' => _('ไม่พบคนนี้ในต้นไม้บนเซิร์ฟเวอร์', 'This person is not in the tree on the server'),
         'INVALID_TOKEN' => _('ลิงก์ไม่ถูกต้องหรือหมดอายุ ขอลิงก์ใหม่อีกครั้ง', 'This link is invalid or has expired. Ask for a new one'),
         _ => _('เกิดข้อผิดพลาด ($code)', 'Something went wrong ($code)'),
       };
+
+  // ---- invite links
+  String get shareLink => _('แชร์ลิงก์', 'Share link');
+  String inviteTitle(String name) => _('ชวน $name มาร่วมต้นไม้', 'Invite $name');
+  String inviteBody(String name) => _(
+      'สร้างลิงก์ส่งให้ $name เมื่อเปิดลิงก์แล้วสมัครหรือเข้าสู่ระบบ จะได้เห็นต้นไม้นี้ โดยเป็น "$name" ในต้นไม้ ลิงก์ใช้ได้ครั้งเดียว ภายใน 7 วัน',
+      'Make a link to send to $name. When they open it and sign in, they see this tree as "$name". The link works once, within 7 days.');
+  String get makeLink => _('สร้างลิงก์', 'Make link');
+  String get copyLink => _('คัดลอก', 'Copy');
+  String get linkCopied => _('คัดลอกลิงก์แล้ว', 'Link copied');
+  String get sendInvite => _('ส่งต่อ', 'Send');
+  String inviteMessage(String name, String link) =>
+      _('มาร่วมต้นไม้ครอบครัวของเรากัน! คุณคือ "$name" ในต้นไม้ เปิดลิงก์นี้: $link', 'Join our family tree! You are "$name" in it. Open this link: $link');
+  String invitedYou(String by, String family, String person) => _(
+      '$by ชวนคุณเข้าร่วมต้นไม้ครอบครัว "$family" โดยคุณคือ "$person"', '$by invited you to the family tree "$family", as "$person"');
+  String get inviteSignIn => _('สมัครหรือเข้าสู่ระบบด้านล่างเพื่อเข้าร่วม', 'Create an account or sign in below to join');
+  String get join => _('เข้าร่วม', 'Join');
+  String get notNow => _('ไว้ทีหลัง', 'Not now');
+  String joined(String family) => _('เข้าร่วมต้นไม้ "$family" แล้ว', 'You joined "$family"');
+  String get needSignInToShare => _('เข้าสู่ระบบก่อน จึงจะแชร์ลิงก์ได้', 'Sign in to share links');
 
   // ---- glossary editing
   String get addTerm => _('เพิ่มคำเรียก', 'Add a term');

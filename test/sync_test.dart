@@ -172,6 +172,50 @@ void main() async {
     expect(members.map((m) => m['role']), ['owner', 'viewer']);
   }, skip: skip);
 
+  test('invite link: a relative signs up through it and is that person in the tree', () async {
+    final owner = await device();
+    owner.editFamily((f) {
+      final me = f.add('ต้น', Gender.male, birthYear: 1995);
+      f.addSpouse(me, 'มะลิ');
+    });
+    await signUp(owner, email('owner'));
+    final mali = owner.family.people.values.firstWhere((p) => p.name == 'มะลิ');
+    // A person added just now is saved before the link is made.
+    owner.editFamily((f) => f.addChild(f.me!, 'ลูก', Gender.female));
+    final kid = owner.family.people.values.firstWhere((p) => p.name == 'ลูก');
+    final kidLink = await owner.sync.createInvite(kid.id, 'viewer');
+    expect(kidLink, startsWith('$server/join?invite='));
+
+    final link = await owner.sync.createInvite(mali.id, 'editor');
+    final token = Uri.parse(link).queryParameters['invite']!;
+    final info = await Api(server).invite(token);
+    expect(info, {'familyName': 'Ton', 'personName': 'มะลิ', 'invitedBy': 'Ton', 'role': 'editor', 'status': 'ok'});
+
+    // A new device opens the link, then creates an account.
+    final phone = await device();
+    await phone.sync.setPendingInvite(token);
+    await signUp(phone, email('mali'), name: 'Mali');
+    expect(phone.sync.familyId, owner.sync.familyId);
+    expect(phone.sync.role, 'editor');
+    expect(phone.family.me!.name, 'มะลิ');
+    expect(phone.family.people.length, owner.family.people.length);
+    expect(phone.sync.pendingInvite, isNull);
+
+    // She edits; the owner sees it and is still ต้น.
+    phone.editFamily((f) => f.me!.birthYear = 1997);
+    await phone.sync.syncNow();
+    await owner.sync.syncNow();
+    expect(owner.family[mali.id]!.birthYear, 1997);
+    expect(owner.family.me!.name, 'ต้น');
+
+    // The link worked once.
+    final other = await device();
+    await other.sync.setPendingInvite(token);
+    await signUp(other, email('other'), name: 'Other');
+    expect(other.sync.lastNotice, 'invite:invite_used');
+    expect(other.sync.familyId, isNot(owner.sync.familyId));
+  }, skip: skip);
+
   test('progress merges across devices', () async {
     final mail = email('ton');
     final a = await device();

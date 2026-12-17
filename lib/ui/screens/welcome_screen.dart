@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/sky_scene.dart';
 import 'account_screen.dart';
+import 'invite.dart';
 
 /// The first screen until someone signs in: register or sign in, then the
 /// app opens on the home screen.
@@ -68,6 +69,10 @@ class WelcomeScreen extends StatelessWidget {
                         child: Text(s.welcomeHint, textAlign: TextAlign.center, style: Fonts.body(13.5, color: Colors.white)),
                       ).animate().fadeIn(delay: 300.ms),
                       const SizedBox(height: 16),
+                      if (context.watch<AppState>().sync.pendingInvite case final token?) ...[
+                        InviteCard(token: token, footer: s.inviteSignIn),
+                        const SizedBox(height: 12),
+                      ],
                       SignInForm(startWithSignUp: startWithSignUp, notice: notice),
                     ]),
                   ),
