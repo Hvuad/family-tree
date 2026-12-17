@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# After each commit that touches the app, build the web UI and upload it by
+# FTP (scripts/deploy-web.sh) in the background, so committing stays fast.
+# Skip once with:  SKIP_WEB_DEPLOY=1 git commit ...
+# Log: build/deploy-web.log
+[[ -n "${SKIP_WEB_DEPLOY:-}" ]] && exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 0
+
+changed="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+if ! grep -qE '^(lib/|web/|assets/|pubspec\.(yaml|lock)$)' <<<"$changed"; then
+  exit 0 # no UI changes in this commit
+fi
+if [[ ! -f deploy.env ]]; then
+  echo "post-commit: deploy.env missing, web UI not deployed (see scripts/deploy-web.sh)" >&2
+  exit 0
+fi
+
+mkdir -p build
+lock=build/.deploy-web.lock
+if ! mkdir "$lock" 2>/dev/null; then
+  echo "post-commit: a web deploy is already running; this commit will be in the next one" >&2
+  exit 0
+fi
+echo "post-commit: building and uploading the web UI in the background (build/deploy-web.log)"
+(
+  trap 'rmdir "$lock"' EXIT
+  {
+    echo "---- $(date '+%F %T') $(git rev-parse --short HEAD)"
+    if scripts/deploy-web.sh; then
+      osascript -e 'display notification "Web UI uploaded to tree.hvd.app" with title "family-tree"' 2>/dev/null || true
+    else
+      osascript -e 'display notification "Web deploy FAILED, see build/deploy-web.log" with title "family-tree"' 2>/dev/null || true
+    fi
+  } >>build/deploy-web.log 2>&1
+) </dev/null >/dev/null 2>&1 &
+disown
+exit 0

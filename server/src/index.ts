@@ -1,5 +1,9 @@
 import 'dotenv/config';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { serve } from '@hono/node-server';
+import { migrate } from 'drizzle-orm/mysql2/migrator';
 import { getConnInfo } from '@hono/node-server/conninfo';
 
 import { createApp } from './app.js';
@@ -17,6 +21,15 @@ if (secret.length < 32 || secret === 'change-me') throw new Error('BETTER_AUTH_S
 // `--test`: the test database on port 8798 (for the Flutter sync tests).
 const testMode = process.argv.includes('--test');
 const { db, pool } = createDb(need(testMode ? 'TEST_DATABASE_URL' : 'DATABASE_URL'));
+
+// In production, apply pending migrations before serving (the bundle ships
+// ./drizzle next to server.mjs). Set MIGRATE_ON_START=false to skip.
+if (process.env.NODE_ENV === 'production' && process.env.MIGRATE_ON_START !== 'false') {
+  const here = new URL('./drizzle', import.meta.url);
+  const folder = existsSync(here) ? here : new URL('../drizzle', import.meta.url);
+  await migrate(db, { migrationsFolder: fileURLToPath(folder) });
+  console.log('migrations up to date');
+}
 const { app } = createApp({
   db,
   secret,
@@ -27,7 +40,8 @@ const { app } = createApp({
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 });
 
-const port = testMode ? 8798 : Number(process.env.PORT ?? 8787);
+// Under Passenger, PORT may not be a number (it intercepts listen() anyway).
+const port = testMode ? 8798 : Number(process.env.PORT) || 8787;
 // Under Passenger (Plesk) the host decides where we listen; locally stay on loopback.
 const hostname = process.env.HOST ?? (process.env.PASSENGER_APP_ENV || process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 const server = serve({ fetch: app.fetch, port, hostname }, (i) =>

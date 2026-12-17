@@ -9,7 +9,7 @@ mkdirSync('deploy', { recursive: true });
 const common = {
   bundle: true,
   platform: 'node',
-  target: 'node22',
+  target: 'node20',
   format: 'esm',
   sourcemap: false,
   legalComments: 'none',
@@ -20,6 +20,12 @@ const common = {
 await build({ ...common, entryPoints: ['src/index.ts'], outfile: 'deploy/server.mjs' });
 await build({ ...common, entryPoints: ['src/db/migrate-cli.ts'], outfile: 'deploy/migrate.mjs' });
 cpSync('drizzle', 'deploy/drizzle', { recursive: true });
+// Plesk/Passenger: a CommonJS startup file that loads the ESM bundle, and
+// tmp/ for restart.txt. No public/ here: the web UI is uploaded there by FTP
+// (scripts/deploy-web.sh) and a Git deploy must never overwrite it.
+writeFileSync('deploy/app.cjs', "// Startup file for Plesk / Passenger.\nimport('./server.mjs').catch((e) => {\n  console.error(e);\n  process.exit(1);\n});\n");
+mkdirSync('deploy/tmp', { recursive: true });
+writeFileSync('deploy/tmp/.keep', '');
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 writeFileSync(
@@ -31,9 +37,9 @@ writeFileSync(
       private: true,
       license: pkg.license,
       type: 'module',
-      engines: { node: '>=22' },
-      main: 'server.mjs',
-      scripts: { start: 'node server.mjs', migrate: 'node migrate.mjs' },
+      engines: { node: '>=20' },
+      main: 'app.cjs',
+      scripts: { start: 'node app.cjs', migrate: 'node migrate.mjs' },
     },
     null,
     2,

@@ -39,7 +39,12 @@ class SyncController extends ChangeNotifier {
   /// Null turns polling off (tests).
   final Duration? pollEvery;
 
-  static const defaultServer = 'http://localhost:8787';
+  /// Web: the site's own origin (the API is served from the same host).
+  /// Apps: tree.hvd.app, or a local server in debug builds. Override with
+  /// `--dart-define=API_URL=...`.
+  static final defaultServer = kIsWeb
+      ? Uri.base.origin
+      : const String.fromEnvironment('API_URL', defaultValue: kDebugMode ? 'http://localhost:8787' : 'https://tree.hvd.app');
 
   String serverUrl = defaultServer;
   Account? account;
