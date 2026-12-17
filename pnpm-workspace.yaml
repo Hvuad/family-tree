@@ -4,3 +4,13 @@ packages:
 # Packages allowed to run install scripts (esbuild downloads its binary).
 onlyBuiltDependencies:
   - esbuild
+
+# Match the host's pnpm supply-chain policy: only resolve versions that have
+# been published for at least a day (minutes).
+minimumReleaseAge: 1440
+
+overrides:
+  # Optional peer of better-auth/drizzle; 0.29.10 is younger than the policy.
+  kysely: 0.28.20
+  # Used by vitest (dev only); 1.5.1 is younger than the policy.
+  magic-string: 1.5.0
