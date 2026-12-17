@@ -198,6 +198,17 @@ void main() {
       expect(Person.cleanYear(null), isNull);
     });
 
+    test('typed input: a year, a Thai Buddhist-era year, or an age', () {
+      expect(Person.birthYearFrom('1994', thisYear: 2026), 1994);
+      expect(Person.birthYearFrom('2537', thisYear: 2026), 1994, reason: 'พ.ศ. 2537 = ค.ศ. 1994');
+      expect(Person.birthYearFrom('2569', thisYear: 2026), 2026);
+      expect(Person.birthYearFrom('32', asAge: true, thisYear: 2026), 1994);
+      expect(Person.birthYearFrom('0', asAge: true, thisYear: 2026), 2026);
+      expect(Person.birthYearFrom('200', asAge: true, thisYear: 2026), isNull);
+      expect(Person.birthYearFrom('19', thisYear: 2026), isNull, reason: 'half-typed');
+      expect(Person.birthYearFrom('', thisYear: 2026), isNull);
+    });
+
     test('an old save with year 1 loads as unknown, so syncing is not refused', () {
       final f = Family.fromJson({
         'meId': 'a',

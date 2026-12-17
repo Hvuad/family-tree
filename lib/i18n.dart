@@ -182,7 +182,11 @@ class S {
   String get optional => _('ไม่บังคับ', 'optional');
   String get male => _('ชาย', 'Male');
   String get female => _('หญิง', 'Female');
-  String get birthYear => _('ปีเกิด (ค.ศ.)', 'Birth year');
+  String get birthYear => _('ปีเกิด (ค.ศ. หรือ พ.ศ.)', 'Birth year');
+  String get byYear => _('ปีเกิด', 'Birth year');
+  String get byAge => _('อายุ', 'Age');
+  String get ageNow => _('อายุตอนนี้ (ปี)', 'Age now (years)');
+  String bornIn(int y) => _('เกิดปี ค.ศ. $y (พ.ศ. ${y + 543})', 'Born in $y');
   String get alive => _('ยังมีชีวิตอยู่', 'Living');
   String age(int n) => _('อายุ $n ปี', n == 1 ? '1 year old' : '$n years old');
   String born(int y) => _('เกิด $y', 'born $y');

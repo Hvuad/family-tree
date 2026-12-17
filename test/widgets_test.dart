@@ -224,6 +224,24 @@ void main() {
     await settle(tester);
     expect(me.birthYear, 2000);
     expect(find.text('🎂 อายุ ${DateTime.now().year - 2000} ปี · เกิด 2000'), findsOneWidget);
+
+    // Or type the age instead: the field switches, keeping the value.
+    await tester.tap(find.descendant(of: find.byKey(const Key('personYearMode')), matching: find.text('อายุ')));
+    await settle(tester, const Duration(milliseconds: 600));
+    final now = DateTime.now().year;
+    expect(find.descendant(of: find.byKey(const Key('personYear')), matching: find.text('${now - 2000}')), findsOneWidget);
+    await typeOnNumpad(tester, 'personYear', '', done: false);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('numpad-back')));
+    }
+    for (final d in '40'.split('')) {
+      await tester.tap(find.byKey(Key('numpad-$d')));
+    }
+    await tester.tap(find.byKey(const Key('numpad-done')));
+    await settle(tester);
+    expect(me.birthYear, now - 40);
+    expect(find.text('เกิดปี ค.ศ. ${now - 40} (พ.ศ. ${now - 40 + 543})'), findsOneWidget);
+    expect(find.text('🎂 อายุ 40 ปี · เกิด ${now - 40}'), findsOneWidget);
     await tapKey(tester, 'closeSheet');
 
     await tester.tap(find.text('dad'));

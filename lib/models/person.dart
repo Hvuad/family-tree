@@ -31,6 +31,17 @@ class Person {
   /// A birth year the server accepts (1000-3000), else null ("unknown").
   /// Half-typed input ("1", "19", "199") counts as unknown, not as year 1.
   static int? cleanYear(int? y) => y != null && y >= 1000 && y <= 3000 ? y : null;
+
+  /// Birth year from what was typed: a year, or (when [asAge]) an age now.
+  /// A Thai Buddhist-era year (e.g. 2537) becomes the Christian-era one
+  /// (1994). Anything else unusable gives null.
+  static int? birthYearFrom(String text, {bool asAge = false, int? thisYear}) {
+    final n = int.tryParse(text.trim());
+    if (n == null) return null;
+    final now = thisYear ?? DateTime.now().year;
+    if (asAge) return n >= 0 && n <= 150 ? cleanYear(now - n) : null;
+    return cleanYear(n >= 2400 && n <= now + 543 ? n - 543 : n);
+  }
   bool alive;
   String? fatherId;
   String? motherId;

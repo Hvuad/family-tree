@@ -12,9 +12,9 @@ import '../../models/person.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
+import '../widgets/birth_year_field.dart';
 import '../widgets/celebrate.dart';
 import '../widgets/game_ui.dart';
-import '../widgets/number_field.dart';
 import '../widgets/term_view.dart';
 
 /// Opens the animated person card for [id] in the shown family.
@@ -49,7 +49,6 @@ class _PersonSheet extends StatefulWidget {
 class _PersonSheetState extends State<_PersonSheet> {
   late final TextEditingController _name;
   late final TextEditingController _full;
-  late final TextEditingController _year;
 
   @override
   void initState() {
@@ -57,14 +56,12 @@ class _PersonSheetState extends State<_PersonSheet> {
     final p = context.read<AppState>().family[widget.id];
     _name = TextEditingController(text: p?.name ?? '');
     _full = TextEditingController(text: p?.fullName ?? '');
-    _year = TextEditingController(text: p?.birthYear?.toString() ?? '');
   }
 
   @override
   void dispose() {
     _name.dispose();
     _full.dispose();
-    _year.dispose();
     super.dispose();
   }
 
@@ -271,11 +268,11 @@ class _PersonSheetState extends State<_PersonSheet> {
                           ),
                         ]),
                         const SizedBox(height: 12),
-                        NumberField(
-                          key: const Key('personYear'),
-                          controller: _year,
-                          label: s.birthYear,
-                          onChanged: (v) => _edit((p) => p.birthYear = Person.cleanYear(int.tryParse(v))),
+                        BirthYearField(
+                          fieldKey: const Key('personYear'),
+                          modeKey: const Key('personYearMode'),
+                          initial: p.birthYear,
+                          onChanged: (y) => _edit((p) => p.birthYear = y),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -371,7 +368,7 @@ Future<NewPerson?> askNewPerson(BuildContext context, {required String title, Ge
   final s = S.of(context);
   final name = TextEditingController();
   final full = TextEditingController();
-  final year = TextEditingController();
+  int? year;
   String? other = otherParents.isEmpty ? null : otherParents.first.id;
   return showDialog<NewPerson>(
     context: context,
@@ -379,7 +376,7 @@ Future<NewPerson?> askNewPerson(BuildContext context, {required String title, Ge
       void done() {
         final n = name.text.trim(), fn = full.text.trim();
         if (n.isEmpty && fn.isEmpty) return;
-        Navigator.of(ctx).pop((name: n, fullName: fn, year: Person.cleanYear(int.tryParse(year.text)), otherParentId: other));
+        Navigator.of(ctx).pop((name: n, fullName: fn, year: year, otherParentId: other));
       }
 
       return Dialog(
@@ -405,10 +402,12 @@ Future<NewPerson?> askNewPerson(BuildContext context, {required String title, Ge
                 onSubmitted: (_) => done(),
               ),
               const SizedBox(height: 10),
-              NumberField(
-                key: const Key('newYear'),
-                controller: year,
-                hint: '${s.birthYear} (${s.optional})',
+              BirthYearField(
+                fieldKey: const Key('newYear'),
+                modeKey: const Key('newYearMode'),
+                initial: null,
+                optional: true,
+                onChanged: (y) => year = y,
               ),
               if (otherParents.isNotEmpty) ...[
                 const SizedBox(height: 12),
