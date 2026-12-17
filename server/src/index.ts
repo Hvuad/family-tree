@@ -35,12 +35,27 @@ const { app } = createApp({
   secret,
   baseURL: need('BETTER_AUTH_URL'),
   clientIp: (c) => getConnInfo(c).remote.address,
+  webDir: webDir(),
   // The Flutter sync tests sign up many accounts in a few seconds.
   rateLimit: !testMode,
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 });
 
 // Under Passenger, PORT may not be a number (it intercepts listen() anyway).
+/**
+ * WEB_DIR, or else ../../../tree-web from the bundle (next to the app folder
+ * on the host: <subscription>/tree-web), when it has an index.html.
+ */
+function webDir() {
+  const dir = process.env.WEB_DIR ?? fileURLToPath(new URL('../../../tree-web/', import.meta.url));
+  if (!existsSync(`${dir}/index.html`)) {
+    console.log(`no web UI at ${dir} (API only)`);
+    return undefined;
+  }
+  console.log(`serving web UI from ${dir}`);
+  return dir;
+}
+
 const port = testMode ? 8798 : Number(process.env.PORT) || 8787;
 // Under Passenger (Plesk) the host decides where we listen; locally stay on loopback.
 const hostname = process.env.HOST ?? (process.env.PASSENGER_APP_ENV || process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');

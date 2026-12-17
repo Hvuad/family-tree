@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
@@ -21,6 +22,8 @@ export interface AppConfig {
   rateLimit?: boolean;
   /** The caller's IP from the socket (used for auth rate limiting). */
   clientIp?: (c: Context) => string | undefined;
+  /** Folder with the Flutter web build to serve at "/" (optional). */
+  webDir?: string;
 }
 
 /** Set by this server only; any value sent by a client is replaced. */
@@ -79,6 +82,19 @@ export function createApp(cfg: AppConfig) {
   app.route('/api/families', familiesRoutes(cfg.db));
   app.route('/api/progress', progressRoutes(cfg.db));
   app.route('/api/glossary', glossaryRoutes(cfg.db));
+
+  // The Flutter web build (uploaded by scripts/deploy-web.sh). Unknown
+  // non-API paths get index.html so the app's own routes work on reload.
+  if (cfg.webDir) {
+    const root = cfg.webDir;
+    const noCache = async (c: Context, next: () => Promise<void>) => {
+      await next();
+      c.header('Cache-Control', 'no-cache');
+    };
+    app.use('*', async (c, next) => (c.req.path.startsWith('/api/') ? next() : noCache(c, next)));
+    app.get('*', serveStatic({ root }));
+    app.get('*', async (c, next) => (c.req.path.startsWith('/api/') ? next() : serveStatic({ root, path: 'index.html' })(c, next)));
+  }
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
   app.onError((err, c) => {

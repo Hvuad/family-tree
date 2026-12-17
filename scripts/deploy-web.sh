@@ -4,7 +4,7 @@
 # Settings (in deploy.env at the repo root, which is git-ignored):
 #   FTP_HOST=sgsv13.hostatom.com
 #   FTP_USER=<your FTP user>
-#   FTP_REMOTE_DIR=tree.hvd.app/public
+#   FTP_REMOTE_DIR=tree-web
 # The password is read from the macOS Keychain. Add it once with:
 #   security add-internet-password -s "$FTP_HOST" -a "$FTP_USER" -r "ftp " -w
 # (it prompts for the password; nothing is written to disk in plain text).
@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 [[ -f deploy.env ]] && set -a && source deploy.env && set +a
 : "${FTP_HOST:?set FTP_HOST in deploy.env}"
 : "${FTP_USER:?set FTP_USER in deploy.env}"
-FTP_REMOTE_DIR="${FTP_REMOTE_DIR:-tree.hvd.app/public}"
+FTP_REMOTE_DIR="${FTP_REMOTE_DIR:-tree-web}"
 
 if [[ -z "${FTP_PASSWORD:-}" ]]; then
   FTP_PASSWORD="$(security find-internet-password -s "$FTP_HOST" -a "$FTP_USER" -w 2>/dev/null)" || {

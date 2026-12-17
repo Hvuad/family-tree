@@ -1,3 +1,6 @@
+packages:
+  - server
+
 # Packages allowed to run install scripts (esbuild downloads its binary).
 onlyBuiltDependencies:
   - esbuild

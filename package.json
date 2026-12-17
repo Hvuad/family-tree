@@ -1,0 +1,16 @@
+{
+  "name": "family-tree",
+  "private": true,
+  "license": "MIT",
+  "description": "Workspace root: the Flutter app lives here, the API server in server/.",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "server/deploy/app.cjs",
+  "scripts": {
+    "build": "pnpm --filter family-tree-server build",
+    "start": "node server/deploy/app.cjs",
+    "test": "pnpm --filter family-tree-server test"
+  }
+}

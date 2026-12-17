@@ -49,3 +49,4 @@ app.*.map.json
 
 # FTP deploy settings (scripts/deploy-web.sh)
 deploy.env
+node_modules/
