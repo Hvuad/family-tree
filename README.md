@@ -16,6 +16,17 @@ flutter test integration_test -d flutter-tester       # end-to-end, headless
 flutter test integration_test -d macos                # end-to-end on a real device
 ```
 
+## Database migrations
+
+The server applies pending migrations every time it starts. To run them by hand (Plesk: Node.js → Run script → `migrate_db`; it uses the app's `DATABASE_URL`):
+
+```sh
+pnpm build        # makes server/deploy/migrate.mjs
+pnpm migrate_db   # applies server/drizzle/*.sql that are not applied yet
+```
+
+After changing `server/src/db/schema.ts`, make a new migration with `pnpm -C server db:generate`.
+
 ## Layout
 
 - `lib/kinship/`: the kinship engine (shortest path → term key → Thai/Teochew/Hainanese term, plus birth-order prefixes 大/二/三) and the term table.

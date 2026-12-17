@@ -11,6 +11,7 @@
   "scripts": {
     "build": "pnpm --filter family-tree-server build",
     "start": "node server/deploy/app.cjs",
+    "migrate_db": "node server/deploy/migrate.mjs",
     "test": "pnpm --filter family-tree-server test"
   }
 }
