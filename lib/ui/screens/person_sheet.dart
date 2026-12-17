@@ -275,7 +275,7 @@ class _PersonSheetState extends State<_PersonSheet> {
                           key: const Key('personYear'),
                           controller: _year,
                           label: s.birthYear,
-                          onChanged: (v) => _edit((p) => p.birthYear = int.tryParse(v)),
+                          onChanged: (v) => _edit((p) => p.birthYear = Person.cleanYear(int.tryParse(v))),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -379,7 +379,7 @@ Future<NewPerson?> askNewPerson(BuildContext context, {required String title, Ge
       void done() {
         final n = name.text.trim(), fn = full.text.trim();
         if (n.isEmpty && fn.isEmpty) return;
-        Navigator.of(ctx).pop((name: n, fullName: fn, year: int.tryParse(year.text), otherParentId: other));
+        Navigator.of(ctx).pop((name: n, fullName: fn, year: Person.cleanYear(int.tryParse(year.text)), otherParentId: other));
       }
 
       return Dialog(

@@ -27,6 +27,10 @@ class Person {
   String fullName;
   Gender gender;
   int? birthYear;
+
+  /// A birth year the server accepts (1000-3000), else null ("unknown").
+  /// Half-typed input ("1", "19", "199") counts as unknown, not as year 1.
+  static int? cleanYear(int? y) => y != null && y >= 1000 && y <= 3000 ? y : null;
   bool alive;
   String? fatherId;
   String? motherId;
@@ -71,7 +75,8 @@ class Person {
         name: j['name'] as String? ?? '',
         fullName: j['fullName'] as String? ?? '',
         gender: j['gender'] == 'female' ? Gender.female : Gender.male,
-        birthYear: j['birthYear'] as int?,
+        // Older saves may hold a half-typed year (e.g. 1): drop it.
+        birthYear: cleanYear((j['birthYear'] as num?)?.toInt()),
         alive: j['alive'] as bool? ?? true,
         fatherId: j['fatherId'] as String?,
         motherId: j['motherId'] as String?,

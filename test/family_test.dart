@@ -187,6 +187,31 @@ void main() {
     });
   });
 
+  group('birth year', () {
+    test('only years the server accepts are kept; half-typed input is unknown', () {
+      expect(Person.cleanYear(1994), 1994);
+      expect(Person.cleanYear(1000), 1000);
+      expect(Person.cleanYear(3000), 3000);
+      for (final y in [1, 19, 199, 999, 3001, -5]) {
+        expect(Person.cleanYear(y), isNull, reason: '$y');
+      }
+      expect(Person.cleanYear(null), isNull);
+    });
+
+    test('an old save with year 1 loads as unknown, so syncing is not refused', () {
+      final f = Family.fromJson({
+        'meId': 'a',
+        'people': [
+          {'id': 'a', 'name': 'xxx', 'gender': 'male', 'birthYear': 1, 'spouseIds': []},
+          {'id': 'b', 'name': 'ok', 'gender': 'female', 'birthYear': 1994, 'spouseIds': []},
+        ],
+      });
+      expect(f.people['a']!.birthYear, isNull);
+      expect(f.people['b']!.birthYear, 1994);
+      expect(f.toJson()['people'], everyElement(predicate<Map>((p) => p['birthYear'] == null || (p['birthYear'] as int) >= 1000)));
+    });
+  });
+
   group('age', () {
     test('ageIn counts from the birth year', () {
       final p = Person(id: 'x', name: 'x', gender: Gender.male, birthYear: 1995);

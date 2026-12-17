@@ -5,10 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:family_tree/data/sample_family.dart';
+
 import 'helpers.dart';
 
 /// A fake server that confirms emails and resets passwords, recording calls.
 class FakeAuthServer {
+  FakeAuthServer({this.serverFamily});
+
+  /// The account's tree on the server (null: the account has no family yet).
+  final Map<String, dynamic>? serverFamily;
   final calls = <(String, String, Map<String, dynamic>?)>[];
   bool verified = false;
   String password = 'password123';
@@ -35,7 +41,13 @@ class FakeAuthServer {
         password = body['newPassword'] as String;
         return json(200, {'status': true});
       case '/api/families':
-        return req.method == 'GET' ? json(200, []) : json(201, {'id': 1, 'name': 'Mali', 'version': 0, 'role': 'owner'});
+        if (req.method == 'GET') {
+          return json(200, serverFamily == null ? [] : [{'id': 1, 'name': 'Mali', 'version': 3, 'role': 'owner'}]);
+        }
+        return json(201, {'id': 1, 'name': 'Mali', 'version': 0, 'role': 'owner'});
+      case '/api/families/1':
+        if (req.method == 'PUT') return json(200, {'version': 4});
+        return json(200, {'id': 1, 'name': 'Mali', 'version': 3, 'role': 'owner', ...serverFamily!});
       case '/api/progress':
         return json(200, {});
     }
@@ -69,6 +81,32 @@ void main() {
     server.verified = true;
     await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
     expect(find.byKey(const Key('homeScreen')), findsOneWidget);
+    await drain(tester);
+  });
+
+  testWidgets('signing in when both this device and the server have a tree asks which to keep, then stays signed in',
+      (tester) async {
+    final server = FakeAuthServer(serverFamily: buildSampleFamily().toJson())..verified = true;
+    final app = await pumpApp(tester, requireSignIn: true, client: server.client, setup: (s) {
+      // A different tree made on this device before signing in.
+      final local = buildSampleFamily();
+      local.people.remove(local.people.keys.last);
+      s.family = local;
+    });
+    await tapKey(tester, 'acctToggle'); // sign in
+    await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
+    await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
+    await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
+
+    // Still on the sign-in screen while the question is open.
+    expect(find.byKey(const Key('chooseDownload')), findsOneWidget);
+    expect(find.byKey(const Key('homeScreen')), findsNothing);
+    await tapKey(tester, 'chooseDownload', wait: const Duration(seconds: 2));
+
+    expect(find.byKey(const Key('homeScreen')), findsOneWidget, reason: 'signed in, not sent back to the sign-in page');
+    expect(find.byKey(const Key('welcomeScreen')), findsNothing);
+    expect(app.sync.signedIn, isTrue);
+    expect(app.family.people.length, buildSampleFamily().people.length, reason: 'downloaded the server tree');
     await drain(tester);
   });
 

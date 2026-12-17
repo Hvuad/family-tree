@@ -63,7 +63,13 @@ class SyncController extends ChangeNotifier {
   bool _busy = false;
   SharedPreferences? _prefs;
 
-  bool get signedIn => account != null;
+  /// True between a successful password check and the end of linking this
+  /// device to the account's family (which may ask "upload or download?").
+  bool _linking = false;
+
+  /// Signed in and linked. While linking, the sign-in screen stays up: it is
+  /// where the upload/download question is asked, and where errors show.
+  bool get signedIn => account != null && !_linking;
   bool get canEdit => role != 'viewer';
   bool get hasPending => _familyDirty || _progressDirty;
 
@@ -137,16 +143,19 @@ class SyncController extends ChangeNotifier {
     serverUrl = server.trim().isEmpty ? defaultServer : server.trim();
     final a = Api(serverUrl, client: client);
     account = name == null ? await a.signIn(email.trim(), password) : await a.signUp(name.trim(), email.trim(), password);
+    _linking = true;
     status = SyncStatus.syncing;
     notifyListeners();
     try {
       await _attachFamily(chooseUpload);
       _progressDirty = true;
       await _pushProgress();
-      _set(SyncStatus.idle);
+      _linking = false;
       lastSynced = DateTime.now();
+      _set(SyncStatus.idle);
       _startPolling();
     } catch (e) {
+      _linking = false;
       account = null;
       familyId = null;
       _set(SyncStatus.signedOut);

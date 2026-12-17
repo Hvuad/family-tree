@@ -109,8 +109,10 @@ class _SignInFormState extends State<SignInForm> {
         email: _email.text,
         password: _password.text,
         name: _signUp ? _name.text : null,
+        // Only asked while this form is still on screen (see SyncController.signedIn).
         chooseUpload: () async =>
-            await showDialog<bool>(
+            mounted &&
+            (await showDialog<bool>(
               context: context,
               barrierDismissible: false,
               builder: (d) => AlertDialog(
@@ -122,7 +124,7 @@ class _SignInFormState extends State<SignInForm> {
                 ],
               ),
             ) ??
-            false,
+                false),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -136,6 +138,10 @@ class _SignInFormState extends State<SignInForm> {
       } else {
         setState(() => _error = s.authError(e.code));
       }
+    } catch (e) {
+      // Anything else (e.g. an unexpected reply) must not fail silently.
+      debugPrint('sign-in failed: $e');
+      if (mounted) setState(() => _error = s.authError('error'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
