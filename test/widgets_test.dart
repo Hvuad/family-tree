@@ -350,6 +350,58 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('the app opens on register / sign in until someone signs in', (tester) async {
+    await pumpApp(tester, requireSignIn: true);
+    expect(find.byKey(const Key('welcomeScreen')), findsOneWidget);
+    expect(find.byKey(const Key('homeScreen')), findsNothing);
+    expect(find.byKey(const Key('menuTree')), findsNothing, reason: 'the game is behind sign-in');
+    // Starts on "create account": name, email, password; the server is tucked away.
+    expect(find.byKey(const Key('acctName')), findsOneWidget);
+    expect(find.byKey(const Key('acctEmail')), findsOneWidget);
+    expect(find.byKey(const Key('acctServer')), findsNothing);
+    await tapKey(tester, 'acctShowServer');
+    expect(find.byKey(const Key('acctServer')), findsOneWidget);
+    // Switch to sign in.
+    await tapKey(tester, 'acctToggle');
+    expect(find.byKey(const Key('acctName')), findsNothing);
+    // Language toggle works before signing in.
+    expect(find.text('สมัครสมาชิก'), findsNothing);
+    await tester.tap(find.text('English'));
+    await settle(tester);
+    expect(find.text('My Family Clan'), findsWidgets);
+    await drain(tester);
+  });
+
+  testWidgets('a signed-in device opens straight on the home screen', (tester) async {
+    await pumpApp(tester, requireSignIn: true, setup: (s) {
+      s.sync.account = (token: 't', id: 'u1', name: 'Test', email: 't@example.com');
+    });
+    expect(find.byKey(const Key('homeScreen')), findsOneWidget);
+    expect(find.byKey(const Key('welcomeScreen')), findsNothing);
+    // Signing out from the account screen goes back to the sign-in screen.
+    await tapKey(tester, 'menuSettings');
+    await tapKey(tester, 'openAccount');
+    await tapKey(tester, 'signOut', wait: const Duration(seconds: 2));
+    expect(find.byKey(const Key('welcomeScreen')), findsOneWidget);
+    expect(find.byKey(const Key('homeScreen')), findsNothing);
+    expect(find.byKey(const Key('signOut')), findsNothing, reason: 'the account screen was closed');
+    await drain(tester);
+  });
+
+  testWidgets('system / swipe back does not close a screen; the back button does', (tester) async {
+    await pumpApp(tester);
+    await tapKey(tester, 'menuGlossary');
+    expect(find.byKey(const Key('glossarySearch')), findsOneWidget);
+    // What Android's back gesture (and back key) sends.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byKey(const Key('glossarySearch')), findsOneWidget, reason: 'swipe back is off');
+    await tapKey(tester, 'backButton');
+    expect(find.byKey(const Key('glossarySearch')), findsNothing);
+    expect(find.byKey(const Key('menuTree')), findsOneWidget);
+    await drain(tester);
+  });
+
   testWidgets('glossary search', (tester) async {
     await pumpApp(tester);
     await tapKey(tester, 'menuGlossary');

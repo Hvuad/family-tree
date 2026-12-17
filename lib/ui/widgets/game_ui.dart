@@ -267,12 +267,15 @@ class StarRow extends StatelessWidget {
 }
 
 /// Game-scene page transition: zoom + fade (fade only with reduced motion).
+/// Swiping back is turned off; the top bar's back button closes the screen.
 class GameRoute<T> extends PageRouteBuilder<T> {
   GameRoute(WidgetBuilder builder, {bool still = false})
       : super(
           transitionDuration: Duration(milliseconds: still ? 200 : 520),
           reverseTransitionDuration: Duration(milliseconds: still ? 150 : 380),
-          pageBuilder: (c, _, _) => builder(c),
+          // No swipe / system-gesture back (Android back gesture, iOS
+          // predictive back): screens close only with their ← button.
+          pageBuilder: (c, _, _) => PopScope(canPop: false, child: builder(c)),
           transitionsBuilder: (c, a, s, child) {
             final curved = CurvedAnimation(parent: a, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
             if (still) return FadeTransition(opacity: a, child: child);
@@ -309,7 +312,16 @@ class GameTopBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(children: [
-        RoundGameButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop(), size: 44),
+        RoundGameButton(
+          key: const Key('backButton'),
+          icon: Icons.arrow_back_rounded,
+          // pop, not maybePop: routes refuse gesture pops (PopScope above).
+          onTap: () {
+            final nav = Navigator.of(context);
+            if (nav.canPop()) nav.pop();
+          },
+          size: 44,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

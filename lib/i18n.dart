@@ -44,6 +44,8 @@ class S {
   String get account => _('บัญชีและการซิงก์', 'Account & sync');
   String get accountHint => _('เข้าสู่ระบบเพื่อเก็บต้นไม้ไว้บนเซิร์ฟเวอร์ ใช้ได้หลายเครื่อง แชร์ให้ญาติแก้ไขด้วยกัน และย้อนกลับทุกการแก้ไข',
       'Sign in to keep your tree on the server, use it on several devices, edit it together with relatives and undo any change');
+  String get welcomeHint => _('สมัครสมาชิกหรือเข้าสู่ระบบเพื่อเริ่มสร้างต้นไม้ครอบครัว ข้อมูลจะเก็บไว้บนเซิร์ฟเวอร์ ใช้ได้ทุกเครื่องและแชร์ให้ญาติได้',
+      'Create an account or sign in to start your family tree. It is kept on the server, so it works on every device and you can share it with relatives');
   String get signIn => _('เข้าสู่ระบบ', 'Sign in');
   String get signUp => _('สมัครสมาชิก', 'Create account');
   String get signOut => _('ออกจากระบบ', 'Sign out');

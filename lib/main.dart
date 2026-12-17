@@ -6,6 +6,7 @@ import 'audio/sfx.dart';
 import 'i18n.dart';
 import 'state/app_state.dart';
 import 'ui/screens/home_screen.dart';
+import 'ui/screens/welcome_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/thai_delete.dart';
 
@@ -18,8 +19,12 @@ Future<void> main() async {
 }
 
 class FamilyTreeApp extends StatelessWidget {
-  const FamilyTreeApp({super.key, required this.state});
+  const FamilyTreeApp({super.key, required this.state, this.requireSignIn = true});
   final AppState state;
+
+  /// Show the sign-in / register screen until someone is signed in.
+  /// Off in widget tests that exercise the game without a server.
+  final bool requireSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +43,7 @@ class FamilyTreeApp extends StatelessWidget {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           // Backspace deletes Thai text one character (e.g. one tone mark) at a time.
           builder: (context, child) => ThaiDeleteScope(child: child!),
-          home: const HomeScreen(),
+          home: !requireSignIn || app.sync.signedIn ? const HomeScreen(key: Key('homeScreen')) : const WelcomeScreen(),
         );
       }),
     );

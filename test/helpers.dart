@@ -14,6 +14,7 @@ Future<AppState> pumpApp(
   UiLang lang = UiLang.th,
   Size size = const Size(1280, 900),
   void Function(AppState s)? setup,
+  bool requireSignIn = false,
 }) async {
   Fonts.useGoogleFonts = false;
   SfxPlayer.available = false;
@@ -26,7 +27,7 @@ Future<AppState> pumpApp(
   await state.load();
   state.setUiLang(lang);
   setup?.call(state);
-  await tester.pumpWidget(FamilyTreeApp(state: state));
+  await tester.pumpWidget(FamilyTreeApp(state: state, requireSignIn: requireSignIn));
   await settle(tester);
   return state;
 }

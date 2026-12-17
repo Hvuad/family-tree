@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -30,7 +31,7 @@ class AccountScreen extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: ListView(padding: const EdgeInsets.all(16), children: [
-                    if (app.sync.signedIn) _SignedIn(sync: app.sync) else const _SignInForm(),
+                    if (app.sync.signedIn) _SignedIn(sync: app.sync) else const SignInForm(),
                   ]),
                 ),
               ),
@@ -52,14 +53,18 @@ InputDecoration _field(BuildContext context, String label, IconData icon) => Inp
 
 // ---------------------------------------------------------------- sign in
 
-class _SignInForm extends StatefulWidget {
-  const _SignInForm();
+/// The sign in / create account card, used by the welcome screen (which the
+/// app shows until someone signs in) and the account screen.
+class SignInForm extends StatefulWidget {
+  const SignInForm({super.key, this.startWithSignUp = false});
+  final bool startWithSignUp;
   @override
-  State<_SignInForm> createState() => _SignInFormState();
+  State<SignInForm> createState() => _SignInFormState();
 }
 
-class _SignInFormState extends State<_SignInForm> {
-  bool _signUp = false, _busy = false;
+class _SignInFormState extends State<SignInForm> {
+  late bool _signUp = widget.startWithSignUp;
+  bool _busy = false, _showServer = false;
   String? _error;
   final _server = TextEditingController(), _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
 
@@ -144,13 +149,17 @@ class _SignInFormState extends State<_SignInForm> {
             decoration: _field(context, s.password, Icons.lock_rounded),
             onSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('acctServer'),
-            controller: _server,
-            keyboardType: TextInputType.url,
-            decoration: _field(context, s.server, Icons.dns_rounded),
-          ),
+          // The web app always talks to its own site; apps default to
+          // tree.hvd.app, so the server field stays tucked away.
+          if (_showServer) ...[
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('acctServer'),
+              controller: _server,
+              keyboardType: TextInputType.url,
+              decoration: _field(context, s.server, Icons.dns_rounded),
+            ),
+          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -173,6 +182,13 @@ class _SignInFormState extends State<_SignInForm> {
             }),
             child: Text(_signUp ? s.haveAccount : s.noAccount),
           ),
+          if (!kIsWeb && !_showServer)
+            TextButton.icon(
+              key: const Key('acctShowServer'),
+              onPressed: () => setState(() => _showServer = true),
+              icon: const Icon(Icons.dns_rounded, size: 18),
+              label: Text(s.server, style: Fonts.body(13)),
+            ),
         ]),
       ),
     ).animate().fadeIn().slideY(begin: .1);
@@ -236,14 +252,22 @@ class _SignedIn extends StatelessWidget {
               key: const Key('signOut'),
               color: Pal.tangerine,
               deep: Pal.tangerineDeep,
-              onTap: sync.signOut,
+              onTap: () {
+                // Back to the first screen: the app shows the sign-in screen
+                // there once nobody is signed in.
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                sync.signOut();
+              },
               child: Text(s.signOut, style: Fonts.display(15, color: Colors.white)),
             ),
           ]),
         ]),
       ).animate().fadeIn().slideY(begin: .1),
-      const SizedBox(height: 14),
-      _Members(sync: sync).animate().fadeIn(delay: 120.ms).slideY(begin: .1),
+      // No family linked yet (e.g. the network dropped during first sign-in).
+      if (sync.familyId != null) ...[
+        const SizedBox(height: 14),
+        _Members(sync: sync).animate().fadeIn(delay: 120.ms).slideY(begin: .1),
+      ],
     ]);
   }
 }
