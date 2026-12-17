@@ -2,6 +2,7 @@
   "name": "family-tree-server",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,7 +16,9 @@
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "setup": "pnpm install && pnpm db:up && pnpm db:migrate && pnpm db:migrate --test"
+    "setup": "pnpm install && pnpm db:up && pnpm db:migrate && pnpm db:migrate --test",
+    "test:server": "tsx src/index.ts --test",
+    "build": "node build.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",
@@ -29,6 +32,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

@@ -14,6 +14,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/game_ui.dart';
 import '../widgets/sky_scene.dart';
+import 'account_screen.dart';
 import '../widgets/term_view.dart';
 import 'person_sheet.dart';
 
@@ -154,6 +155,18 @@ class SettingsScreen extends StatelessWidget {
                         sw('motionSwitch', Icons.motion_photos_off_rounded, s.reduceMotion, app.reduceMotion, app.setReduceMotion),
                         sw('darkSwitch', Icons.dark_mode_rounded, s.darkMode, app.dark, app.setDark),
                       ]),
+                    ),
+                    section(
+                      '☁️ ${s.account}',
+                      ListTile(
+                        key: const Key('openAccount'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(app.sync.signedIn ? Icons.cloud_done_rounded : Icons.cloud_outlined, color: Pal.cinnabar),
+                        title: Text(app.sync.signedIn ? app.sync.account!.email : s.signIn, style: Fonts.body(16, color: context.ink)),
+                        subtitle: Text(s.syncStatus(app.sync.status), style: Fonts.body(13, color: context.ink.withValues(alpha: .6))),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => pushGame(context, (_) => const AccountScreen()),
+                      ),
                     ),
                     section(
                       '💾',

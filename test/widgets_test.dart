@@ -328,12 +328,25 @@ void main() {
   testWidgets('reset progress asks first', (tester) async {
     final app = await pumpApp(tester, setup: (s) => s.recordAnswer(correct: true, cardKey: 'F', lang: TermLang.thai));
     await tapKey(tester, 'menuSettings');
+    await tester.scrollUntilVisible(find.byKey(const Key('resetProgress')), 200);
+    await settle(tester);
     await tapKey(tester, 'resetProgress');
     await tapKey(tester, 'confirmNo');
     expect(app.points, 10);
     await tapKey(tester, 'resetProgress');
     await tapKey(tester, 'confirmYes');
     expect(app.points, 0);
+    await drain(tester);
+  });
+
+  testWidgets('settings opens the account screen with the sign-in form', (tester) async {
+    await pumpApp(tester);
+    await tapKey(tester, 'menuSettings');
+    await tapKey(tester, 'openAccount');
+    expect(find.byKey(const Key('acctEmail')), findsOneWidget);
+    expect(find.byKey(const Key('acctName')), findsNothing);
+    await tapKey(tester, 'acctToggle');
+    expect(find.byKey(const Key('acctName')), findsOneWidget, reason: 'sign-up asks for a name');
     await drain(tester);
   });
 

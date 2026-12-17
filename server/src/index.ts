@@ -14,17 +14,23 @@ const need = (k: string) => {
 const secret = need('BETTER_AUTH_SECRET');
 if (secret.length < 32 || secret === 'change-me') throw new Error('BETTER_AUTH_SECRET must be at least 32 random characters');
 
-const { db, pool } = createDb(need('DATABASE_URL'));
+// `--test`: the test database on port 8798 (for the Flutter sync tests).
+const testMode = process.argv.includes('--test');
+const { db, pool } = createDb(need(testMode ? 'TEST_DATABASE_URL' : 'DATABASE_URL'));
 const { app } = createApp({
   db,
   secret,
   baseURL: need('BETTER_AUTH_URL'),
   clientIp: (c) => getConnInfo(c).remote.address,
+  // The Flutter sync tests sign up many accounts in a few seconds.
+  rateLimit: !testMode,
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 });
 
-const port = Number(process.env.PORT ?? 8787);
-const server = serve({ fetch: app.fetch, port, hostname: process.env.HOST ?? '127.0.0.1' }, (i) =>
+const port = testMode ? 8798 : Number(process.env.PORT ?? 8787);
+// Under Passenger (Plesk) the host decides where we listen; locally stay on loopback.
+const hostname = process.env.HOST ?? (process.env.PASSENGER_APP_ENV || process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
+const server = serve({ fetch: app.fetch, port, hostname }, (i) =>
   console.log(`family-tree server on http://${i.address}:${i.port}`),
 );
 

@@ -50,7 +50,7 @@ class S {
   String get haveAccount => _('มีบัญชีแล้ว? เข้าสู่ระบบ', 'Have an account? Sign in');
   String get noAccount => _('ยังไม่มีบัญชี? สมัครสมาชิก', 'No account? Create one');
   String get server => _('เซิร์ฟเวอร์', 'Server');
-  String get yourName => _('ชื่อของคุณ', 'Your name');
+  String get accountName => _('ชื่อที่ญาติจะเห็น', 'Name relatives will see');
   String get email => _('อีเมล', 'Email');
   String get password => _('รหัสผ่าน (อย่างน้อย 8 ตัว)', 'Password (8+ characters)');
   String get signedInAs => _('เข้าสู่ระบบในชื่อ', 'Signed in as');

@@ -160,8 +160,9 @@ class SyncController extends ChangeNotifier {
       if (local.people.isNotEmpty) version = await a.saveFamily(familyId!, 0, local.toJson());
       return;
     }
-    // Prefer a family I own, else the first one shared with me.
-    final pick = list.firstWhere((f) => f['role'] == 'owner', orElse: () => list.first);
+    // Prefer a family with people in it: mine first, then one shared with me.
+    int rank(Map<String, dynamic> f) => ((f['version'] as int? ?? 0) > 0 ? 0 : 2) + (f['role'] == 'owner' ? 0 : 1);
+    final pick = ([...list]..sort((x, y) => rank(x).compareTo(rank(y)))).first;
     _linkTo(pick);
     final server = await a.family(familyId!);
     final serverFam = Family.fromJson(server);
