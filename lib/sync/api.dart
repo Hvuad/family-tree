@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/custom_term.dart';
+
 /// An error response from the server (or no connection: status 0).
 class ApiException implements Exception {
   ApiException(this.status, this.code, [this.body]);
@@ -146,6 +148,15 @@ class Api {
   Future<void> removeMember(int id, String userId) => _send('DELETE', '/api/families/$id/members/$userId');
 
   // ---- progress
+  // ---- glossary (terms added by users)
+  Future<List<CustomTerm>> glossary() async =>
+      [for (final t in await _send('GET', '/api/glossary') as List) CustomTerm.fromJson(Map<String, dynamic>.from(t as Map))];
+  Future<CustomTerm> addTerm(CustomTerm t) async =>
+      CustomTerm.fromJson(Map<String, dynamic>.from(await _send('POST', '/api/glossary', {'key': t.key, ...t.toJson()})));
+  Future<CustomTerm> updateTerm(CustomTerm t) async =>
+      CustomTerm.fromJson(Map<String, dynamic>.from(await _send('PATCH', '/api/glossary/${Uri.encodeComponent(t.key)}', t.toJson())));
+  Future<void> deleteTerm(String key) => _send('DELETE', '/api/glossary/${Uri.encodeComponent(key)}');
+
   Future<Map<String, dynamic>> progress() async => Map<String, dynamic>.from(await _send('GET', '/api/progress'));
   Future<Map<String, dynamic>> putProgress(Map<String, dynamic> p) async =>
       Map<String, dynamic>.from(await _send('PUT', '/api/progress', p));

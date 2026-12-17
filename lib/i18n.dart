@@ -104,6 +104,20 @@ class S {
         _ => _('เกิดข้อผิดพลาด ($code)', 'Something went wrong ($code)'),
       };
 
+  // ---- glossary editing
+  String get addTerm => _('เพิ่มคำเรียก', 'Add a term');
+  String get editTerm => _('แก้ไขคำเรียก', 'Edit term');
+  String get termRelation => _('ความสัมพันธ์ (เช่น พี่ชายของพ่อ)', "Relationship (e.g. father's older brother)");
+  String get termEnglish => _('ภาษาอังกฤษ', 'English');
+  String get termHanzi => _('อักษรจีน', 'Chinese characters');
+  String get termNote => _('หมายเหตุ', 'Note');
+  String get termOther => _('อื่น ๆ', 'Other');
+  String get termAdded => _('เพิ่มโดยผู้ใช้', 'added by a user');
+  String get termNeeds => _('กรอกความสัมพันธ์และคำเรียกภาษาไทย', 'Fill in the relationship and the Thai term');
+  String get signInToAddTerm => _('เข้าสู่ระบบก่อน จึงจะเพิ่มคำเรียกได้', 'Sign in to add terms');
+  String get deleteTerm => _('ลบคำเรียก', 'Delete term');
+  String get confirmDeleteTerm => _('ลบคำเรียกนี้?', 'Delete this term?');
+
   // ---- history
   String get history => _('ประวัติการแก้ไข', 'Edit history');
   String get noHistory => _('ยังไม่มีประวัติ', 'No history yet');
