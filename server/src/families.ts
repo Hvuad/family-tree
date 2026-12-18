@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 
 import type { DB } from './db/client.js';
 import {
@@ -357,8 +357,45 @@ export class Families {
    * gets 410 once it was used.
    */
   async acceptInvite(token: string, userId: string) {
+    return this.acceptByHash(hashToken(token), userId);
+  }
+
+  /**
+   * Someone signed up through an invite link: remember it on the account, so
+   * the first sign-in joins the family wherever it happens (another browser,
+   * the phone app). A link already used or expired is ignored.
+   */
+  async reserveInvite(token: string, userId: string) {
+    await this.db
+      .update(familyInvite)
+      .set({ reservedFor: userId })
+      .where(and(eq(familyInvite.tokenHash, hashToken(token)), isNull(familyInvite.usedAt), gt(familyInvite.expiresAt, new Date())));
+  }
+
+  /**
+   * Joins every family whose invite was reserved for this user at sign-up.
+   * Returns the last family joined, or null when there was none.
+   */
+  async claimInvites(userId: string) {
+    const rows = await this.db
+      .select({ tokenHash: familyInvite.tokenHash })
+      .from(familyInvite)
+      .where(and(eq(familyInvite.reservedFor, userId), isNull(familyInvite.usedAt), gt(familyInvite.expiresAt, new Date())))
+      .orderBy(familyInvite.createdAt);
+    let joined: Awaited<ReturnType<Families['acceptByHash']>> | null = null;
+    for (const r of rows) {
+      try {
+        joined = await this.acceptByHash(r.tokenHash, userId);
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e; // e.g. own family: skip it
+      }
+    }
+    return joined;
+  }
+
+  private async acceptByHash(tokenHash: string, userId: string) {
     return this.db.transaction(async (tx) => {
-      const [inv] = await tx.select().from(familyInvite).where(eq(familyInvite.tokenHash, hashToken(token))).for('update');
+      const [inv] = await tx.select().from(familyInvite).where(eq(familyInvite.tokenHash, tokenHash)).for('update');
       if (!inv) throw new HttpError(404, 'invite_not_found');
       if (inv.usedBy && inv.usedBy !== userId) throw new HttpError(410, 'invite_used');
       if (!inv.usedAt && inv.expiresAt.getTime() < Date.now()) throw new HttpError(410, 'invite_expired');

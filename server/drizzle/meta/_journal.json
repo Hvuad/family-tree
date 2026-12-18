@@ -15,6 +15,13 @@
       "when": 1797522189243,
       "tag": "0001_family_invite",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797606983092,
+      "tag": "0002_invite_reserved_for",
+      "breakpoints": true
     }
   ]
 }

@@ -274,6 +274,36 @@ describe('invite links', () => {
     expect((await c.req('POST', `/api/invites/${t2}/accept`)).json).toMatchObject({ role: 'viewer', meId: 'ton' });
   });
 
+  it('signing up through a link joins on the first sign-in, from any device', async () => {
+    const owner = await signUp('Ton');
+    const id = await familyWithMali(owner);
+    const token = (await owner.req('POST', `/api/families/${id}/invites`, { personId: 'mali', role: 'editor' })).json.token;
+    const expired = (await owner.req('POST', `/api/families/${id}/invites`, { personId: 'ton', role: 'viewer' })).json.token;
+    await db.execute(sql`UPDATE family_invite SET expiresAt = NOW(3) - INTERVAL 1 MINUTE WHERE role = 'viewer'`);
+
+    // The sign-up carries the link; a bad token doesn't stop the sign-up.
+    const up = await call('POST', '/api/auth/sign-up/email', { name: 'Mali', email: 'mali@example.com', password: 'password123', invite: token });
+    expect(up.status).toBe(200);
+    expect((await call('POST', '/api/auth/sign-up/email', { name: 'X', email: 'x@example.com', password: 'password123', invite: 'nope' })).status).toBe(200);
+    await call('POST', '/api/auth/sign-up/email', { name: 'Y', email: 'y@example.com', password: 'password123', invite: expired });
+
+    // Signs in later (another browser, the app): nothing remembered on the device.
+    const signIn = await call('POST', '/api/auth/sign-in/email', { email: 'mali@example.com', password: 'password123' });
+    const mali = signIn.headers.get('set-auth-token')!;
+    expect((await call('POST', '/api/invites/claim')).status).toBe(401);
+    const claimed = await call('POST', '/api/invites/claim', undefined, mali);
+    expect(claimed.json.joined).toMatchObject({ id, role: 'editor', meId: 'mali' });
+    expect((await call('GET', '/api/families', undefined, mali)).json).toEqual([expect.objectContaining({ id, role: 'editor' })]);
+    expect((await call('GET', `/api/invites/${token}`)).json.status).toBe('used');
+
+    // Only once, and only for that account.
+    expect((await call('POST', '/api/invites/claim', undefined, mali)).json.joined).toBeNull();
+    const other = await signUp('Other');
+    expect((await other.req('POST', '/api/invites/claim')).json.joined).toBeNull();
+    const y = (await call('POST', '/api/auth/sign-in/email', { email: 'y@example.com', password: 'password123' })).headers.get('set-auth-token')!;
+    expect((await call('POST', '/api/invites/claim', undefined, y)).json.joined, 'expired links are not joined').toBeNull();
+  });
+
   it('links expire after a week', async () => {
     const owner = await signUp('Ton');
     const b = await signUp('B');

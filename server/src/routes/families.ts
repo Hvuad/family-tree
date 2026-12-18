@@ -130,6 +130,8 @@ export function familiesRoutes(db: DB) {
 export function invitesRoutes(db: DB) {
   const svc = new Families(db);
   return new Hono<AppEnv>()
+    // Joins families whose links this account signed up through (see reserveInvite).
+    .post('/claim', requireUser, async (c) => c.json({ joined: await svc.claimInvites(c.get('user').id) }))
     .get('/:token', async (c) => c.json(await svc.invite(c.req.param('token'))))
     .post('/:token/accept', requireUser, async (c) => c.json(await svc.acceptInvite(c.req.param('token'), c.get('user').id)));
 }

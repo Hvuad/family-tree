@@ -8,7 +8,7 @@ import { createAuth } from './auth.js';
 import type { Mailer } from './mail.js';
 import type { DB } from './db/client.js';
 import type { AppEnv } from './env.js';
-import { HttpError } from './families.js';
+import { Families, HttpError } from './families.js';
 import { familiesRoutes, invitesRoutes } from './routes/families.js';
 import { glossaryRoutes } from './routes/glossary.js';
 import { progressRoutes } from './routes/progress.js';
@@ -35,7 +35,8 @@ export const CLIENT_IP_HEADER = 'x-family-client-ip';
 const wildcard = (pattern: string) => new RegExp('^' + pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\/]/g, '\\$&')).join('[^/]*') + '$');
 
 export function createApp(cfg: AppConfig) {
-  const auth = createAuth({ db: cfg.db, secret: cfg.secret, baseURL: cfg.baseURL, trustedOrigins: cfg.corsOrigins, rateLimit: cfg.rateLimit, mailer: cfg.mailer });
+  const auth = createAuth({ db: cfg.db, secret: cfg.secret, baseURL: cfg.baseURL, trustedOrigins: cfg.corsOrigins, rateLimit: cfg.rateLimit, mailer: cfg.mailer,
+    onSignUpInvite: (userId, token) => new Families(cfg.db).reserveInvite(token, userId) });
   const allowed = cfg.corsOrigins.map(wildcard);
 
   const app = new Hono<AppEnv>();

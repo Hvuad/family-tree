@@ -18,6 +18,8 @@ export interface AuthOptions {
    * need no confirmation and "forgot password" is off.
    */
   mailer?: Mailer | null;
+  /** Sign-up carried an `invite` token (an invite link being followed). */
+  onSignUpInvite?: (userId: string, token: string) => Promise<void>;
 }
 
 /** Mail goes out in the background: a slow SMTP server must not hold up the
@@ -66,6 +68,18 @@ export function createAuth(o: AuthOptions) {
         sendVerificationEmail: async ({ user, url }) => sendLater(mailer, verifyEmailMail(user.email, user.name, url)),
       },
     }),
+    databaseHooks: {
+      user: {
+        create: {
+          // Runs after the sign-up transaction; a bad link must not fail sign-up.
+          after: async (u, ctx) => {
+            const invite = (ctx?.body as { invite?: unknown } | undefined)?.invite;
+            if (typeof invite !== 'string' || !invite || !o.onSignUpInvite) return;
+            await o.onSignUpInvite(u.id, invite).catch((e: unknown) => console.error('reserving invite failed:', e));
+          },
+        },
+      },
+    },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
     rateLimit: { enabled: o.rateLimit ?? true },
     // The app puts the socket's IP in this header (see app.ts).

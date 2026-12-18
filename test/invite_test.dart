@@ -11,8 +11,11 @@ import 'helpers.dart';
 /// Ton's family (id 1) with มะลิ in it, invite links, and the invitee's own
 /// empty family (id 2).
 class FakeFamilyServer {
-  FakeFamilyServer({this.used = false, this.role = 'owner'});
+  FakeFamilyServer({this.used = false, this.role = 'owner', this.reserved = false});
   bool used;
+
+  /// Signed up through the link earlier (the server remembered it).
+  bool reserved;
 
   /// The signed-in user's role in family 1 before joining.
   final String role;
@@ -37,6 +40,7 @@ class FakeFamilyServer {
       case (_, '/api/config'):
         return json(200, {'emailVerification': false, 'passwordReset': false});
       case ('POST', '/api/auth/sign-up/email'):
+        reserved = body!['invite'] == 'tok123';
         // Email confirmation on: no session until the link is opened.
         return json(200, {'token': null, 'user': {'id': 'u-mali', 'name': 'Mali', 'email': 'mali@example.com'}});
       case ('POST', '/api/auth/sign-in/email'):
@@ -59,6 +63,10 @@ class FakeFamilyServer {
         if (used) return json(410, {'error': 'invite_used'});
         joined = true;
         return json(200, {'id': 1, 'name': 'ตั้งสกุล', 'version': 5, 'role': 'editor', 'meId': 'mali'});
+      case ('POST', '/api/invites/claim'):
+        if (!reserved || joined) return json(200, {'joined': null});
+        joined = true;
+        return json(200, {'joined': {'id': 1, 'name': 'ตั้งสกุล', 'version': 5, 'role': 'editor', 'meId': 'mali'}});
       case (_, '/api/progress'):
         return json(200, {});
     }
@@ -156,6 +164,7 @@ void main() {
     expect(find.byKey(const Key('checkEmail')), findsOneWidget);
     final signUp = server.calls.firstWhere((c) => c.$2 == '/api/auth/sign-up/email');
     expect(signUp.$3!['callbackURL'], '/?verified=1&invite=tok123');
+    expect(signUp.$3!['invite'], 'tok123', reason: 'the server remembers it on the account');
     expect(app.sync.pendingInvite, 'tok123', reason: 'still waiting to join');
     await drain(tester);
   });
@@ -175,6 +184,24 @@ void main() {
     expect(server.called('POST', '/api/invites/tok123/accept'), isTrue);
     expect(server.called('POST', '/api/families'), isFalse, reason: 'no empty family of my own');
     expect(app.sync.familyId, 1);
+    expect(app.family.me?.name, 'มะลิ');
+    await drain(tester);
+  });
+
+  testWidgets('signed up through a link elsewhere, then signs in on the app: joins the family', (tester) async {
+    // The app never saw the link; the server remembered it at sign-up.
+    final server = FakeFamilyServer(reserved: true);
+    final app = await pumpApp(tester, requireSignIn: true, client: server.client);
+    await tapKey(tester, 'acctToggle');
+    await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
+    await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
+    await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
+
+    expect(find.byKey(const Key('homeScreen')), findsOneWidget);
+    expect(server.called('POST', '/api/invites/claim'), isTrue);
+    expect(server.called('POST', '/api/families'), isFalse, reason: 'no empty family of my own');
+    expect(app.sync.familyId, 1);
+    expect(app.sync.role, 'editor');
     expect(app.family.me?.name, 'มะลิ');
     await drain(tester);
   });

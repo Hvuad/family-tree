@@ -1,0 +1,2 @@
+ALTER TABLE `family_invite` ADD `reservedFor` varchar(36);--> statement-breakpoint
+ALTER TABLE `family_invite` ADD CONSTRAINT `family_invite_reservedFor_user_id_fk` FOREIGN KEY (`reservedFor`) REFERENCES `user`(`id`) ON DELETE set null ON UPDATE no action;

@@ -144,6 +144,8 @@ export const familyInvite = mysqlTable(
     expiresAt: timestamp({ fsp: 3 }).notNull(),
     usedBy: varchar({ length: 36 }).references(() => user.id, { onDelete: 'set null' }),
     usedAt: timestamp({ fsp: 3 }),
+    /** Signed up through this link but not signed in yet: joins on first sign-in. */
+    reservedFor: varchar({ length: 36 }).references(() => user.id, { onDelete: 'set null' }),
     createdAt: now(),
   },
   (t) => [index('family_invite_family_idx').on(t.familyId)],

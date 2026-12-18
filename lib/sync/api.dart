@@ -96,6 +96,8 @@ class Api {
       'password': password,
       // Where the confirmation link lands (the web app shows a notice).
       'callbackURL': invite == null ? '/?verified=1' : '/?verified=1&invite=${Uri.encodeQueryComponent(invite)}',
+      // The server remembers it on the account: the first sign-in joins.
+      'invite': ?invite,
     });
     if (token == null) throw ApiException(200, 'VERIFY_EMAIL_SENT');
     return _account(j);
@@ -162,6 +164,14 @@ class Api {
   /// Joins: { id, name, version, role, meId }.
   Future<Map<String, dynamic>> acceptInvite(String token) async =>
       Map<String, dynamic>.from(await _send('POST', '/api/invites/${Uri.encodeComponent(token)}/accept', {}));
+
+  /// Joins families whose invite links this account signed up through.
+  /// Returns the family joined last, or null.
+  Future<Map<String, dynamic>?> claimInvites() async {
+    final j = await _send('POST', '/api/invites/claim', {});
+    final joined = (j as Map)['joined'];
+    return joined == null ? null : Map<String, dynamic>.from(joined as Map);
+  }
 
   // ---- glossary (terms added by users)
   Future<List<CustomTerm>> glossary() async =>

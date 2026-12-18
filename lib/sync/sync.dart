@@ -163,6 +163,14 @@ class SyncController extends ChangeNotifier {
           lastNotice = 'invite:${e.code}'; // used, expired or own family: sign in as usual
         }
         await setPendingInvite(null);
+      } else {
+        // Signed up through a link somewhere else (another browser, before
+        // installing the app): the server remembered it.
+        try {
+          joinedId = (await api.claimInvites())?['id'] as int?;
+        } on ApiException catch (e) {
+          if (e.offline) rethrow; // an older server without it: carry on
+        }
       }
       await _attachFamily(chooseUpload, joinId: joinedId);
       _progressDirty = true;

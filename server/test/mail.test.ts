@@ -77,6 +77,27 @@ describe('email confirmation', () => {
     expect((await call('GET', '/api/me', undefined, token)).json.email).toBe('mali@example.com');
   });
 
+  it('signing up through an invite: confirm anywhere, the first sign-in joins', async () => {
+    const owner = await call('POST', '/api/auth/sign-up/email', { name: 'Ton', email: 'ton@example.com', password: 'password123' });
+    expect(owner.status).toBe(200);
+    await call('GET', lastLink('ton@example.com').path);
+    const ton = (await signIn('ton@example.com', 'password123')).headers.get('set-auth-token')!;
+    const fam = (await call('POST', '/api/families', { name: 'ตั้งสกุล' }, ton)).json;
+    await call('PUT', `/api/families/${fam.id}`, { baseVersion: 0, meId: 'ton', people: [
+      { id: 'ton', name: 'Ton', fullName: '', gender: 'male', seq: 0 },
+      { id: 'mali', name: 'มะลิ', fullName: '', gender: 'female', seq: 1 },
+    ] }, ton);
+    const invite = (await call('POST', `/api/families/${fam.id}/invites`, { personId: 'mali', role: 'editor' }, ton)).json.token;
+
+    const callbackURL = `/?verified=1&invite=${invite}`;
+    await call('POST', '/api/auth/sign-up/email', { name: 'Mali', email: 'mali2@example.com', password: 'password123', callbackURL, invite });
+    const v = await call('GET', lastLink('mali2@example.com').path);
+    expect(v.headers.get('location')).toBe(callbackURL);
+
+    const mali = (await signIn('mali2@example.com', 'password123')).headers.get('set-auth-token')!;
+    expect((await call('POST', '/api/invites/claim', undefined, mali)).json.joined).toMatchObject({ id: fam.id, meId: 'mali' });
+  });
+
   it('a bad link is refused', async () => {
     const v = await call('GET', '/api/auth/verify-email?token=nope&callbackURL=/');
     expect(v.status).toBe(302);
