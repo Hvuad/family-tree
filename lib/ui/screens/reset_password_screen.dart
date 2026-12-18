@@ -8,6 +8,7 @@ import '../../sync/api.dart';
 import '../../sync/sync.dart';
 import '../theme.dart';
 import '../widgets/game_ui.dart';
+import '../widgets/password_field.dart';
 import '../widgets/sky_scene.dart';
 
 /// Opened from a password-reset email (tree.hvd.app/reset-password?token=…):
@@ -94,18 +95,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         child: Text(s.signIn, style: Fonts.display(17, color: Colors.white)),
                       ),
                     ] else ...[
-                      TextField(
+                      PasswordField(
                         key: const Key('resetPassword1'),
                         controller: _p1,
-                        obscureText: true,
                         autofillHints: const [AutofillHints.newPassword],
                         decoration: _field(s.newPassword),
                       ),
                       const SizedBox(height: 10),
-                      TextField(
+                      PasswordField(
                         key: const Key('resetPassword2'),
                         controller: _p2,
-                        obscureText: true,
                         autofillHints: const [AutofillHints.newPassword],
                         decoration: _field(s.confirmPassword),
                         onSubmitted: (_) => _save(),

@@ -62,6 +62,23 @@ void main() {
     await tester.enterText(find.byKey(const Key('acctName')), 'Mali');
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
+
+    // The two passwords must match before anything is sent.
+    await tester.enterText(find.byKey(const Key('acctPassword2')), 'password12');
+    await tapKey(tester, 'acctSubmit');
+    expect(find.byKey(const Key('acctError')), findsOneWidget);
+    expect(server.calls, isEmpty);
+
+    // The eye shows and hides what was typed.
+    bool hidden(String key) => tester.widget<TextField>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField))).obscureText;
+    expect(hidden('acctPassword2'), isTrue);
+    await tapKey(tester, 'acctPassword2Eye');
+    expect(hidden('acctPassword2'), isFalse);
+    expect(hidden('acctPassword'), isTrue, reason: 'each box has its own eye');
+    await tapKey(tester, 'acctPassword2Eye');
+    expect(hidden('acctPassword2'), isTrue);
+
+    await tester.enterText(find.byKey(const Key('acctPassword2')), 'password123');
     await tapKey(tester, 'acctSubmit');
 
     expect(find.byKey(const Key('checkEmail')), findsOneWidget);

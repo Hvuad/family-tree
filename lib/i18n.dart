@@ -60,6 +60,9 @@ class S {
   String get resetTitle => _('ตั้งรหัสผ่านใหม่', 'Choose a new password');
   String get newPassword => _('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)', 'New password (8+ characters)');
   String get confirmPassword => _('พิมพ์รหัสผ่านใหม่อีกครั้ง', 'Type the new password again');
+  String get repeatPassword => _('ยืนยันรหัสผ่าน (พิมพ์อีกครั้ง)', 'Confirm password (type it again)');
+  String get showPassword => _('แสดงรหัสผ่าน', 'Show password');
+  String get hidePassword => _('ซ่อนรหัสผ่าน', 'Hide password');
   String get passwordsDiffer => _('รหัสผ่านสองช่องไม่ตรงกัน', "The two passwords don't match");
   String get savePassword => _('บันทึกรหัสผ่าน', 'Save password');
   String get passwordChanged => _('เปลี่ยนรหัสผ่านแล้ว ทุกเครื่องถูกออกจากระบบ เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย',

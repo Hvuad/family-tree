@@ -9,6 +9,7 @@ import '../../sync/api.dart';
 import '../../sync/sync.dart';
 import '../theme.dart';
 import '../widgets/game_ui.dart';
+import '../widgets/password_field.dart';
 import '../widgets/sky_scene.dart';
 import 'history_screen.dart';
 
@@ -72,7 +73,7 @@ class _SignInFormState extends State<SignInForm> {
 
   /// Set after sign-up when the server emailed a confirmation link.
   String? _sentTo;
-  final _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
+  final _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController(), _password2 = TextEditingController();
 
   /// Whether the server can email reset links (asked once; hidden if unsure).
   bool _canReset = false;
@@ -88,7 +89,7 @@ class _SignInFormState extends State<SignInForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _password]) {
+    for (final c in [_name, _email, _password, _password2]) {
       c.dispose();
     }
     super.dispose();
@@ -97,6 +98,10 @@ class _SignInFormState extends State<SignInForm> {
   Future<void> _submit() async {
     final s = S.of(context);
     final sync = context.read<AppState>().sync;
+    if (_signUp && _password.text != _password2.text) {
+      setState(() => _error = s.passwordsDiffer);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -131,6 +136,7 @@ class _SignInFormState extends State<SignInForm> {
           _sentTo = _email.text.trim();
           _signUp = false;
           _password.clear();
+          _password2.clear();
         });
       } else {
         setState(() => _error = s.authError(e.code));
@@ -200,14 +206,23 @@ class _SignInFormState extends State<SignInForm> {
             decoration: _field(context, s.email, Icons.alternate_email_rounded),
           ),
           const SizedBox(height: 10),
-          TextField(
+          PasswordField(
             key: const Key('acctPassword'),
             controller: _password,
-            obscureText: true,
             autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
             decoration: _field(context, s.password, Icons.lock_rounded),
             onSubmitted: (_) => _submit(),
           ),
+          if (_signUp) ...[
+            const SizedBox(height: 10),
+            PasswordField(
+              key: const Key('acctPassword2'),
+              controller: _password2,
+              autofillHints: const [AutofillHints.newPassword],
+              decoration: _field(context, s.repeatPassword, Icons.lock_rounded),
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
