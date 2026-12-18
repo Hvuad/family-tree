@@ -60,6 +60,12 @@ class S {
   String get resetTitle => _('ตั้งรหัสผ่านใหม่', 'Choose a new password');
   String get newPassword => _('รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)', 'New password (8+ characters)');
   String get confirmPassword => _('พิมพ์รหัสผ่านใหม่อีกครั้ง', 'Type the new password again');
+  String get installApp => _('ติดตั้งแอปบนเครื่องนี้', 'Install the app on this device');
+  String get installAppBody => _('เปิดจากหน้าจอโฮมได้เหมือนแอป ใช้ได้แม้ไม่มีเน็ต', 'Open it from your home screen like an app, even offline');
+  String get installIos => _('ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"',
+      'In Safari, tap the Share button (the square with an arrow), then "Add to Home Screen"');
+  String get installOther => _('เปิดเมนูของเบราว์เซอร์ แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มไปยังหน้าจอโฮม" (Safari บน Mac: เมนูไฟล์ > เพิ่มไปยัง Dock)',
+      'Open the browser menu and choose "Install app" or "Add to Home Screen" (Safari on a Mac: File > Add to Dock)');
   String get repeatPassword => _('ยืนยันรหัสผ่าน (พิมพ์อีกครั้ง)', 'Confirm password (type it again)');
   String get showPassword => _('แสดงรหัสผ่าน', 'Show password');
   String get hidePassword => _('ซ่อนรหัสผ่าน', 'Hide password');

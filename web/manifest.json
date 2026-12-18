@@ -1,12 +1,18 @@
 {
+    "id": "/",
     "name": "My Family Clan",
     "short_name": "Family Clan",
-    "start_url": ".",
+    "lang": "th",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#0F2D1E",
     "theme_color": "#0F2D1E",
     "description": "Build your family tree and learn what to call every relative in Thai, Teochew and Hainanese.",
-    "orientation": "portrait-primary",
+    "categories": [
+        "education",
+        "lifestyle"
+    ],
     "prefer_related_applications": false,
     "icons": [
         {

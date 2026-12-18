@@ -18,13 +18,16 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F2D1E">
   <meta name="description" content="Build your family tree and learn what to call every relative in Thai, Teochew and Hainanese.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Family Clan">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
@@ -45,6 +48,29 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Installable app (PWA): offline support and an "install" button in settings.
+    (function () {
+      let prompt = null;
+      addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
+      addEventListener('appinstalled', () => { prompt = null; });
+      window.pwa = {
+        canInstall: () => prompt !== null,
+        installed: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+        isIos: () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+        install: async () => {
+          if (!prompt) return 'unavailable';
+          const p = prompt;
+          prompt = null;
+          await p.prompt();
+          return (await p.userChoice).outcome;
+        },
+      };
+      if ('serviceWorker' in navigator) {
+        addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('service worker:', e)));
+      }
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

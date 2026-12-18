@@ -13,6 +13,7 @@ import '../../models/family.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/game_ui.dart';
+import '../widgets/install_app.dart';
 import '../widgets/sky_scene.dart';
 import 'account_screen.dart';
 import '../widgets/term_view.dart';
@@ -168,6 +169,7 @@ class SettingsScreen extends StatelessWidget {
                         onTap: () => pushGame(context, (_) => const AccountScreen()),
                       ),
                     ),
+                    if (InstallAppTile.shown) section('📲', const InstallAppTile()),
                     section(
                       '💾',
                       Wrap(spacing: 10, runSpacing: 6, children: [
