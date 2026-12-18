@@ -77,7 +77,6 @@ class _AuthGateState extends State<AuthGate> {
       LinkNotice.resetLinkBad => s.authError('INVALID_TOKEN'),
       null => null,
     };
-    // Someone arriving from an email already has an account: start on sign in.
-    return WelcomeScreen(notice: notice, startWithSignUp: _notice == null);
+    return WelcomeScreen(notice: notice);
   }
 }

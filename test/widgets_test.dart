@@ -383,19 +383,22 @@ void main() {
     await drain(tester);
   });
 
-  testWidgets('the app opens on register / sign in until someone signs in', (tester) async {
+  testWidgets('the app opens on sign in (or register) until someone signs in', (tester) async {
     await pumpApp(tester, requireSignIn: true);
     expect(find.byKey(const Key('welcomeScreen')), findsOneWidget);
     expect(find.byKey(const Key('homeScreen')), findsNothing);
     expect(find.byKey(const Key('menuTree')), findsNothing, reason: 'the game is behind sign-in');
-    // Starts on "create account": name, email, password; no server to pick.
-    expect(find.byKey(const Key('acctName')), findsOneWidget);
+    // Starts on sign in: email and password; no server to pick.
+    expect(find.byKey(const Key('acctName')), findsNothing);
     expect(find.byKey(const Key('acctEmail')), findsOneWidget);
+    expect(find.byKey(const Key('acctPassword2')), findsNothing);
     expect(find.byKey(const Key('acctServer')), findsNothing);
     expect(find.byKey(const Key('acctShowServer')), findsNothing);
-    // Switch to sign in.
+    // "Create account" adds a name and a second password box.
     await tapKey(tester, 'acctToggle');
-    expect(find.byKey(const Key('acctName')), findsNothing);
+    expect(find.byKey(const Key('acctName')), findsOneWidget);
+    expect(find.byKey(const Key('acctPassword2')), findsOneWidget);
+    await tapKey(tester, 'acctToggle'); // back to sign in
     // Language toggle works before signing in.
     expect(find.text('สมัครสมาชิก'), findsNothing);
     await tester.tap(find.text('English'));

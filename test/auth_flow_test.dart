@@ -59,6 +59,7 @@ void main() {
   testWidgets('sign-up asks to confirm the email; signing in before that explains why not', (tester) async {
     final server = FakeAuthServer();
     await pumpApp(tester, requireSignIn: true, client: server.client);
+    await tapKey(tester, 'acctToggle'); // create account
     await tester.enterText(find.byKey(const Key('acctName')), 'Mali');
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
@@ -110,7 +111,6 @@ void main() {
       local.people.remove(local.people.keys.last);
       s.family = local;
     });
-    await tapKey(tester, 'acctToggle'); // sign in
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
     await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
@@ -130,7 +130,6 @@ void main() {
   testWidgets('forgot password sends a reset link', (tester) async {
     final server = FakeAuthServer();
     await pumpApp(tester, requireSignIn: true, client: server.client);
-    await tapKey(tester, 'acctToggle'); // to sign in
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tapKey(tester, 'acctForgot');
     expect(tester.widget<TextField>(find.byKey(const Key('forgotEmail'))).controller!.text, 'mali@example.com',
@@ -147,7 +146,6 @@ void main() {
 
   testWidgets('no "forgot password" when the server cannot send email', (tester) async {
     await pumpApp(tester, requireSignIn: true, client: MockClient((_) async => http.Response('{"emailVerification":false,"passwordReset":false}', 200)));
-    await tapKey(tester, 'acctToggle');
     expect(find.byKey(const Key('acctForgot')), findsNothing);
     await drain(tester);
   });

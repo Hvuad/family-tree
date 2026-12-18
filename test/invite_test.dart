@@ -137,7 +137,6 @@ void main() {
     expect(find.byKey(const Key('inviteCard')), findsOneWidget);
     expect(find.text('Ton ชวนคุณเข้าร่วมต้นไม้ครอบครัว "ตั้งสกุล" โดยคุณคือ "มะลิ"'), findsOneWidget);
 
-    await tapKey(tester, 'acctToggle'); // I have an account
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
     await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
@@ -155,6 +154,7 @@ void main() {
   testWidgets('signing up through a link: the confirmation email carries the invite', (tester) async {
     final server = FakeFamilyServer();
     final app = await pumpApp(tester, requireSignIn: true, client: server.client, link: link);
+    await tapKey(tester, 'acctToggle'); // create account
     await tester.enterText(find.byKey(const Key('acctName')), 'Mali');
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
@@ -192,7 +192,6 @@ void main() {
     // The app never saw the link; the server remembered it at sign-up.
     final server = FakeFamilyServer(reserved: true);
     final app = await pumpApp(tester, requireSignIn: true, client: server.client);
-    await tapKey(tester, 'acctToggle');
     await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
     await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
     await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));

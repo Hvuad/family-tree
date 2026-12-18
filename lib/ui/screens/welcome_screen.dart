@@ -13,11 +13,10 @@ import 'invite.dart';
 /// The first screen until someone signs in: register or sign in, then the
 /// app opens on the home screen.
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key, this.notice, this.startWithSignUp = true});
+  const WelcomeScreen({super.key, this.notice});
 
   /// A line from an email link ("email confirmed", "link expired").
   final String? notice;
-  final bool startWithSignUp;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +72,7 @@ class WelcomeScreen extends StatelessWidget {
                         InviteCard(token: token, footer: s.inviteSignIn),
                         const SizedBox(height: 12),
                       ],
-                      SignInForm(startWithSignUp: startWithSignUp, notice: notice),
+                      SignInForm(notice: notice),
                     ]),
                   ),
                 ),

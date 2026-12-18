@@ -57,8 +57,7 @@ InputDecoration _field(BuildContext context, String label, IconData icon) => Inp
 /// The sign in / create account card, used by the welcome screen (which the
 /// app shows until someone signs in) and the account screen.
 class SignInForm extends StatefulWidget {
-  const SignInForm({super.key, this.startWithSignUp = false, this.notice});
-  final bool startWithSignUp;
+  const SignInForm({super.key, this.notice});
 
   /// A line shown above the form (e.g. "email confirmed").
   final String? notice;
@@ -67,7 +66,7 @@ class SignInForm extends StatefulWidget {
 }
 
 class _SignInFormState extends State<SignInForm> {
-  late bool _signUp = widget.startWithSignUp;
+  bool _signUp = false; // sign in first; "create account" is one tap away
   bool _busy = false;
   String? _error;
 
