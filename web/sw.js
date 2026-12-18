@@ -2,11 +2,11 @@
 // App files: network first (always fresh when online), cache as fallback.
 // Fonts and engine files from gstatic: cache first (their URLs are versioned).
 // The API is never cached: the app keeps its own offline copy and syncs later.
-const CACHE = 'family-clan-v1';
+const CACHE = 'family-clan-v2';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', 'manifest.json', 'favicon.png', 'icons/Icon-192.png'])));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', 'manifest.json', 'favicon.png', 'app-icons/Icon-192.png'])));
 });
 
 self.addEventListener('activate', (e) => {

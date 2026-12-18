@@ -121,8 +121,10 @@ flutter_launcher_icons:
   ios: true
   remove_alpha_ios: true
   background_color_ios: "#0F2D1E"
+  # The web icons live in web/app-icons (the host's Apache keeps /icons/ for
+  # itself), so after regenerating move web/icons there and fix manifest.json.
   web:
-    generate: true
+    generate: false
     image_path: assets/icon/full.png
     background_color: "#0F2D1E"
     theme_color: "#0F2D1E"
