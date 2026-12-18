@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
@@ -68,12 +67,12 @@ class SignInForm extends StatefulWidget {
 
 class _SignInFormState extends State<SignInForm> {
   late bool _signUp = widget.startWithSignUp;
-  bool _busy = false, _showServer = false;
+  bool _busy = false;
   String? _error;
 
   /// Set after sign-up when the server emailed a confirmation link.
   String? _sentTo;
-  final _server = TextEditingController(), _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
+  final _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController();
 
   /// Whether the server can email reset links (asked once; hidden if unsure).
   bool _canReset = false;
@@ -82,7 +81,6 @@ class _SignInFormState extends State<SignInForm> {
   void initState() {
     super.initState();
     final sync = context.read<AppState>().sync;
-    _server.text = sync.serverUrl;
     Api(sync.serverUrl, client: sync.client).config().then((c) {
       if (mounted) setState(() => _canReset = c['passwordReset'] == true);
     }, onError: (_) {});
@@ -90,7 +88,7 @@ class _SignInFormState extends State<SignInForm> {
 
   @override
   void dispose() {
-    for (final c in [_server, _name, _email, _password]) {
+    for (final c in [_name, _email, _password]) {
       c.dispose();
     }
     super.dispose();
@@ -105,7 +103,6 @@ class _SignInFormState extends State<SignInForm> {
     });
     try {
       await sync.signIn(
-        server: _server.text,
         email: _email.text,
         password: _password.text,
         name: _signUp ? _name.text : null,
@@ -165,11 +162,9 @@ class _SignInFormState extends State<SignInForm> {
         ]),
       ).animate().fadeIn().scale(begin: const Offset(.95, .95));
 
-  String get _serverUrl => _server.text.trim().isEmpty ? SyncController.defaultServer : _server.text.trim();
-
   Future<void> _forgot() => showDialog<void>(
         context: context,
-        builder: (_) => ForgotPasswordDialog(server: _serverUrl, email: _email.text.trim(), client: context.read<AppState>().sync.client),
+        builder: (_) => ForgotPasswordDialog(server: context.read<AppState>().sync.serverUrl, email: _email.text.trim(), client: context.read<AppState>().sync.client),
       );
 
   @override
@@ -213,17 +208,6 @@ class _SignInFormState extends State<SignInForm> {
             decoration: _field(context, s.password, Icons.lock_rounded),
             onSubmitted: (_) => _submit(),
           ),
-          // The web app always talks to its own site; apps default to
-          // tree.hvd.app, so the server field stays tucked away.
-          if (_showServer) ...[
-            const SizedBox(height: 10),
-            TextField(
-              key: const Key('acctServer'),
-              controller: _server,
-              keyboardType: TextInputType.url,
-              decoration: _field(context, s.server, Icons.dns_rounded),
-            ),
-          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -251,13 +235,6 @@ class _SignInFormState extends State<SignInForm> {
               key: const Key('acctForgot'),
               onPressed: _forgot,
               child: Text(s.forgotPassword, style: Fonts.body(13.5)),
-            ),
-          if (!kIsWeb && !_showServer)
-            TextButton.icon(
-              key: const Key('acctShowServer'),
-              onPressed: () => setState(() => _showServer = true),
-              icon: const Icon(Icons.dns_rounded, size: 18),
-              label: Text(s.server, style: Fonts.body(13)),
             ),
         ]),
       ),

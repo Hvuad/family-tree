@@ -89,9 +89,10 @@ class SyncController extends ChangeNotifier {
     if (s == null) return;
     try {
       final j = jsonDecode(s) as Map<String, dynamic>;
-      serverUrl = j['serverUrl'] as String? ?? defaultServer;
+      // A session from another server (an older build, or a dev build) is
+      // not valid here: start signed out.
       final a = j['account'] as Map?;
-      if (a != null) {
+      if (a != null && (j['serverUrl'] as String? ?? defaultServer) == serverUrl) {
         account = (token: a['token'] as String, id: a['id'] as String, name: a['name'] as String, email: a['email'] as String);
         familyId = j['familyId'] as int?;
         familyName = j['familyName'] as String? ?? '';
@@ -140,13 +141,13 @@ class SyncController extends ChangeNotifier {
   /// server have a different, non-empty tree: true uploads this device's tree
   /// as a new version (the server's stays in history), false downloads.
   Future<void> signIn({
-    required String server,
+    String? server,
     required String email,
     required String password,
     String? name,
     required Future<bool> Function() chooseUpload,
   }) async {
-    serverUrl = server.trim().isEmpty ? defaultServer : server.trim();
+    serverUrl = server == null || server.trim().isEmpty ? defaultServer : server.trim();
     final a = Api(serverUrl, client: client);
     account = name == null ? await a.signIn(email.trim(), password) : await a.signUp(name.trim(), email.trim(), password);
     _linking = true;

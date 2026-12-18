@@ -388,12 +388,11 @@ void main() {
     expect(find.byKey(const Key('welcomeScreen')), findsOneWidget);
     expect(find.byKey(const Key('homeScreen')), findsNothing);
     expect(find.byKey(const Key('menuTree')), findsNothing, reason: 'the game is behind sign-in');
-    // Starts on "create account": name, email, password; the server is tucked away.
+    // Starts on "create account": name, email, password; no server to pick.
     expect(find.byKey(const Key('acctName')), findsOneWidget);
     expect(find.byKey(const Key('acctEmail')), findsOneWidget);
     expect(find.byKey(const Key('acctServer')), findsNothing);
-    await tapKey(tester, 'acctShowServer');
-    expect(find.byKey(const Key('acctServer')), findsOneWidget);
+    expect(find.byKey(const Key('acctShowServer')), findsNothing);
     // Switch to sign in.
     await tapKey(tester, 'acctToggle');
     expect(find.byKey(const Key('acctName')), findsNothing);
