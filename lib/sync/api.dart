@@ -86,14 +86,16 @@ class Api {
 
   /// Creates an account. When the server confirms emails first, there is no
   /// session yet: throws [ApiException] with code `VERIFY_EMAIL_SENT`.
-  Future<Account> signUp(String name, String email, String password) async {
+  /// [invite]: an invite link being followed. It rides along in the
+  /// confirmation link, which is often opened in another browser or app.
+  Future<Account> signUp(String name, String email, String password, {String? invite}) async {
     token = null;
     final j = await _send('POST', '/api/auth/sign-up/email', {
       'name': name,
       'email': email,
       'password': password,
       // Where the confirmation link lands (the web app shows a notice).
-      'callbackURL': '/?verified=1',
+      'callbackURL': invite == null ? '/?verified=1' : '/?verified=1&invite=${Uri.encodeQueryComponent(invite)}',
     });
     if (token == null) throw ApiException(200, 'VERIFY_EMAIL_SENT');
     return _account(j);

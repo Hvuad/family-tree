@@ -36,6 +36,9 @@ class FakeFamilyServer {
     switch ((req.method, req.url.path)) {
       case (_, '/api/config'):
         return json(200, {'emailVerification': false, 'passwordReset': false});
+      case ('POST', '/api/auth/sign-up/email'):
+        // Email confirmation on: no session until the link is opened.
+        return json(200, {'token': null, 'user': {'id': 'u-mali', 'name': 'Mali', 'email': 'mali@example.com'}});
       case ('POST', '/api/auth/sign-in/email'):
         return json(200, {'token': 't', 'user': {'id': 'u-mali', 'name': 'Mali', 'email': 'mali@example.com'}}, {'set-auth-token': 'tok'});
       case ('GET', '/api/families'):
@@ -138,6 +141,41 @@ void main() {
     expect(app.sync.role, 'editor');
     expect(app.family.me?.name, 'มะลิ', reason: 'I am มะลิ in this tree');
     expect(app.sync.pendingInvite, isNull);
+    await drain(tester);
+  });
+
+  testWidgets('signing up through a link: the confirmation email carries the invite', (tester) async {
+    final server = FakeFamilyServer();
+    final app = await pumpApp(tester, requireSignIn: true, client: server.client, link: link);
+    await tester.enterText(find.byKey(const Key('acctName')), 'Mali');
+    await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
+    await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
+    await tester.enterText(find.byKey(const Key('acctPassword2')), 'password123');
+    await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
+
+    expect(find.byKey(const Key('checkEmail')), findsOneWidget);
+    final signUp = server.calls.firstWhere((c) => c.$2 == '/api/auth/sign-up/email');
+    expect(signUp.$3!['callbackURL'], '/?verified=1&invite=tok123');
+    expect(app.sync.pendingInvite, 'tok123', reason: 'still waiting to join');
+    await drain(tester);
+  });
+
+  testWidgets('the confirmation link opened in another browser still joins the family', (tester) async {
+    // A browser that never saw the invite link (empty storage).
+    final server = FakeFamilyServer();
+    final app = await pumpApp(tester, requireSignIn: true, client: server.client, link: Uri.parse('https://tree.hvd.app/?verified=1&invite=tok123'));
+    expect(find.byKey(const Key('inviteCard')), findsOneWidget);
+    expect(find.byKey(const Key('acctName')), findsNothing, reason: 'starts on sign in');
+
+    await tester.enterText(find.byKey(const Key('acctEmail')), 'mali@example.com');
+    await tester.enterText(find.byKey(const Key('acctPassword')), 'password123');
+    await tapKey(tester, 'acctSubmit', wait: const Duration(seconds: 2));
+
+    expect(find.byKey(const Key('homeScreen')), findsOneWidget);
+    expect(server.called('POST', '/api/invites/tok123/accept'), isTrue);
+    expect(server.called('POST', '/api/families'), isFalse, reason: 'no empty family of my own');
+    expect(app.sync.familyId, 1);
+    expect(app.family.me?.name, 'มะลิ');
     await drain(tester);
   });
 

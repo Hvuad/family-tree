@@ -16,7 +16,7 @@ enum LinkNotice { emailVerified, verifyLinkBad, resetLinkBad }
 /// Home when signed in, otherwise the welcome (register / sign in) screen.
 /// On the web it also handles the links from emails:
 /// - /reset-password?token=…  → choose a new password
-/// - /?verified=1             → "email confirmed, sign in"
+/// - /?verified=1[&invite=…]  → "email confirmed, sign in" (then join)
 /// - ?error=…                 → the link was invalid or expired
 /// - /join?invite=…           → join a family as one person (invite link)
 class AuthGate extends StatefulWidget {
@@ -41,7 +41,9 @@ class _AuthGateState extends State<AuthGate> {
     if (l == null) return;
     final q = l.queryParameters;
     final reset = l.path.endsWith('/reset-password');
-    final invite = l.path.endsWith('/join') ? q['invite'] : null;
+    // From the invite link itself, or carried along in the email-confirmation
+    // link (which may open in another browser than the invite did).
+    final invite = l.path.endsWith('/join') || q['verified'] == '1' ? q['invite'] : null;
     if (invite != null && invite.isNotEmpty) {
       final sync = context.read<AppState>().sync;
       sync.setPendingInvite(invite);

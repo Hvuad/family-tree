@@ -149,7 +149,7 @@ class SyncController extends ChangeNotifier {
   }) async {
     serverUrl = server == null || server.trim().isEmpty ? defaultServer : server.trim();
     final a = Api(serverUrl, client: client);
-    account = name == null ? await a.signIn(email.trim(), password) : await a.signUp(name.trim(), email.trim(), password);
+    account = name == null ? await a.signIn(email.trim(), password) : await a.signUp(name.trim(), email.trim(), password, invite: pendingInvite);
     _linking = true;
     status = SyncStatus.syncing;
     notifyListeners();
